@@ -575,10 +575,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
 class CreateIssueSheet extends StatefulWidget {
   final String initialDistrict;
-  final LatLng initialLatLng;
-  const CreateIssueSheet({
+  final LatLng initialLatLng
+     const CreateIssueSheet({
     super.key,
-    required this.init   super.key,
     required this.initialDistrict,
     required this.initialLatLng,
   });
