@@ -2,9 +2,32 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 void main() {
   runApp(const HalkinSesiApp());
+}
+
+const List<String> kIstanbulDistricts = [
+  'Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar',
+  'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş',
+  'Beykoz', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece', 'Çatalca',
+  'Çekmeköy', 'Esenler', 'Esenyurt', 'Eyüpsultan', 'Fatih',
+  'Gaziosmanpaşa', 'Güngören', 'Kadıköy', 'Kağıthane', 'Kartal',
+  'Küçükçekmece', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sarıyer',
+  'Silivri', 'Sultanbeyli', 'Sultangazi', 'Şile', 'Şişli',
+  'Tuzla', 'Ümraniye', 'Üsküdar', 'Zeytinburnu',
+];
+
+const Set<String> kAnatolianDistricts = {
+  'Adalar', 'Ataşehir', 'Beykoz', 'Çekmeköy', 'Kadıköy',
+  'Kartal', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sultanbeyli',
+  'Şile', 'Tuzla', 'Ümraniye', 'Üsküdar',
+};
+
+String electricProviderFor(String district) {
+  return kAnatolianDistricts.contains(district) ? 'AYEDAŞ' : 'BEDAŞ';
 }
 
 class HalkinSesiApp extends StatelessWidget {
@@ -39,6 +62,8 @@ class IssueItem {
   int confirmCount;
   bool pressNotified;
   final String? localImagePath;
+  final double? latitude;
+  final double? longitude;
 
   IssueItem({
     required this.id,
@@ -54,6 +79,8 @@ class IssueItem {
     required this.confirmCount,
     this.pressNotified = false,
     this.localImagePath,
+    this.latitude,
+    this.longitude,
   });
 }
 
@@ -67,7 +94,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedTab = 0;
   String _currentDistrict = 'Arnavutköy';
-  String _gpsStatus = 'İstanbul / Arnavutköy';
+  LatLng _currentLatLng = const LatLng(41.1856, 28.7412);
   String _selectedFilter = 'Tümü';
   final Set<String> _hiddenIssueIds = {};
   final Set<String> _blockedAuthors = {};
@@ -86,19 +113,23 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       status: 'open',
       confirmCount: 5,
       pressNotified: true,
+      latitude: 41.1856,
+      longitude: 28.7412,
     ),
     IssueItem(
       id: '2',
       trackingCode: 'HS-34-10519',
-      district: 'Arnavutköy',
+      district: 'Kadıköy',
       category: 'Aydınlatma',
-      institution: 'BEDAŞ',
+      institution: 'AYEDAŞ',
       description: 'Okul yolu üzerindeki 4 sokak lambası 2 haftadır yanmıyor.',
       authorAlias: 'Gizli Bildirimci #9104',
       isAnonymous: true,
       daysWaiting: 2,
       status: 'in_progress',
       confirmCount: 4,
+      latitude: 40.9909,
+      longitude: 29.0293,
     ),
     IssueItem(
       id: '3',
@@ -112,6 +143,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       daysWaiting: 0,
       status: 'pending_community',
       confirmCount: 2,
+      latitude: 41.1890,
+      longitude: 28.7380,
     ),
   ];
 
@@ -133,18 +166,59 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       final pos = await Geolocator.getCurrentPosition();
       if (mounted) {
         setState(() {
-          _gpsStatus = 'İstanbul / $_currentDistrict (${pos.latitude.toStringAsFixed(3)}, ${pos.longitude.toStringAsFixed(3)})';
+          _currentLatLng = LatLng(pos.latitude, pos.longitude);
         });
       }
-    } catch (_) {
-      // Konum alınamazsa varsayılan metin kalır
-    }
+    } catch (_) {}
+  }
+
+  void _openDistrictPicker() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        maxChildSize: 0.9,
+        builder: (_, scrollController) => Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'İstanbul İlçesi Seçin (39 İlçe)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                itemCount: kIstanbulDistricts.length,
+                itemBuilder: (_, idx) {
+                  final d = kIstanbulDistricts[idx];
+                  final selected = d == _currentDistrict;
+                  return ListTile(
+                    title: Text(d, style: TextStyle(fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
+                    trailing: selected ? const Icon(Icons.check, color: Colors.teal) : null,
+                    onTap: () {
+                      setState(() => _currentDistrict = d);
+                      Navigator.pop(ctx);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<IssueItem> get _visibleIssues {
     return _issues.where((item) {
       if (_hiddenIssueIds.contains(item.id)) return false;
       if (_blockedAuthors.contains(item.authorAlias)) return false;
+      if (_selectedFilter == 'Seçili İlçe' && item.district != _currentDistrict) return false;
       if (_selectedFilter == 'İlgisiz' && item.status != 'open') return false;
       if (_selectedFilter == 'İşlemde' && item.status != 'in_progress') return false;
       if (_selectedFilter == 'Onay Bekleyen' && item.status != 'pending_community') return false;
@@ -158,9 +232,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       if (item.status == 'pending_community' && item.confirmCount >= 3) {
         item.status = 'open';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('3 vatandaş onayı tamamlandı! Sorun kuruma resmi olarak iletildi.'),
-          ),
+          const SnackBar(content: Text('3 vatandaş onayı tamamlandı! Sorun kuruma iletildi.')),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -209,7 +281,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final newIssue = await showModalBottomSheet<IssueItem>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => CreateIssueSheet(district: _currentDistrict),
+      builder: (ctx) => CreateIssueSheet(
+        initialDistrict: _currentDistrict,
+        initialLatLng: _currentLatLng,
+      ),
     );
     if (newIssue != null) {
       setState(() => _issues.insert(0, newIssue));
@@ -231,20 +306,29 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Halkın Sesi', style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(
-              _gpsStatus,
-              style: const TextStyle(fontSize: 11, color: Colors.teal),
-            ),
-          ],
+        title: InkWell(
+          onTap: _openDistrictPicker,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Halkın Sesi', style: TextStyle(fontWeight: FontWeight.bold)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'İstanbul / $_currentDistrict',
+                    style: const TextStyle(fontSize: 12, color: Colors.teal, fontWeight: FontWeight.w600),
+                  ),
+                  const Icon(Icons.arrow_drop_down, size: 18, color: Colors.teal),
+                ],
+              ),
+            ],
+          ),
         ),
         actions: [
           IconButton(
             icon: const Icon(Icons.my_location),
-            tooltip: 'Konumu Yenile',
+            tooltip: 'GPS Yenile',
             onPressed: _detectLocation,
           ),
         ],
@@ -270,7 +354,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   Widget _buildFeedPage() {
-    final filters = ['Tümü', 'İlgisiz', 'İşlemde', 'Onay Bekleyen'];
+    final filters = ['Tümü', 'Seçili İlçe', 'İlgisiz', 'İşlemde', 'Onay Bekleyen'];
     final items = _visibleIssues;
 
     return Column(
@@ -350,20 +434,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ),
-                Text(
-                  item.trackingCode,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11),
-                ),
+                Text(item.trackingCode, style: const TextStyle(color: Colors.white70, fontSize: 11)),
               ],
             ),
           ),
           if (item.localImagePath != null)
-            Image.file(
-              File(item.localImagePath!),
-              height: 180,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
+            Image.file(File(item.localImagePath!), height: 180, width: double.infinity, fit: BoxFit.cover),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -386,6 +462,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(item.description, style: const TextStyle(fontSize: 14)),
+                if (item.latitude != null && item.longitude != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 14, color: Colors.teal),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Konum: ${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
+                        style: TextStyle(fontSize: 11, color: Colors.teal.shade700),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -411,9 +500,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget _buildInstitutionsPage() {
     final institutions = [
-      {'name': 'Arnavutköy Belediyesi', 'rate': '%68', 'avg': '2.4 İş Günü'},
-      {'name': 'BEDAŞ (Avrupa Yakası)', 'rate': '%74', 'avg': '1.8 İş Günü'},
-      {'name': 'İSKİ', 'rate': '%81', 'avg': '1.2 İş Günü'},
+      {'name': '$_currentDistrict Belediyesi', 'rate': '%68', 'avg': '2.4 İş Günü'},
+      {'name': '${electricProviderFor(_currentDistrict)} (Elektrik)', 'rate': '%74', 'avg': '1.8 İş Günü'},
+      {'name': 'İSKİ (Su / Kanalizasyon)', 'rate': '%81', 'avg': '1.2 İş Günü'},
       {'name': 'İBB Altyapı', 'rate': '%62', 'avg': '3.1 İş Günü'},
     ];
 
@@ -485,8 +574,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 }
 
 class CreateIssueSheet extends StatefulWidget {
-  final String district;
-  const CreateIssueSheet({super.key, required this.district});
+  final String initialDistrict;
+  final LatLng initialLatLng;
+  const CreateIssueSheet({
+    super.key,
+    required this.init   super.key,
+    required this.initialDistrict,
+    required this.initialLatLng,
+  });
 
   @override
   State<CreateIssueSheet> createState() => _CreateIssueSheetState();
@@ -496,21 +591,43 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
   final _descController = TextEditingController();
   final _picker = ImagePicker();
   String? _photoPath;
+  late String _district;
+  LatLng? _selectedLatLng;
   String _category = 'Altyapı';
   bool _isAnonymous = true;
   bool _isEmergency = false;
 
-  final Map<String, String> _categoryToInstitution = {
-    'Altyapı': 'İlçe Belediyesi',
-    'Aydınlatma': 'BEDAŞ',
-    'Su / Kanalizasyon': 'İSKİ',
-    'Çevre / Çöp': 'İlçe Belediyesi',
-  };
+  @override
+  void initState() {
+    super.initState();
+    _district = widget.initialDistrict;
+    _selectedLatLng = widget.initialLatLng;
+  }
+
+  String _institutionForCategory(String cat) {
+    if (cat == 'Aydınlatma') return electricProviderFor(_district);
+    if (cat == 'Su / Kanalizasyon') return 'İSKİ';
+    return '$_district Belediyesi';
+  }
 
   Future<void> _takePhoto() async {
     final XFile? file = await _picker.pickImage(source: ImageSource.camera, imageQuality: 75);
     if (file != null && mounted) {
       setState(() => _photoPath = file.path);
+    }
+  }
+
+  Future<void> _pickOnMap() async {
+    final picked = await Navigator.push<LatLng>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapLocationPickerScreen(
+          initialLocation: _selectedLatLng ?? widget.initialLatLng,
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedLatLng = picked);
     }
   }
 
@@ -522,6 +639,8 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final categories = ['Altyapı', 'Aydınlatma', 'Su / Kanalizasyon', 'Çevre / Çöp'];
+
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
@@ -541,17 +660,49 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
                   style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12),
                 ),
               ),
-            OutlinedButton.icon(
-              onPressed: _takePhoto,
-              icon: const Icon(Icons.camera_alt),
-              label: Text(_photoPath == null ? 'Canlı Fotoğraf Çek' : 'Fotoğraf Çekildi (Değiştir)'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _takePhoto,
+                    icon: const Icon(Icons.camera_alt),
+                    label: Text(_photoPath == null ? 'Fotoğraf Çek' : 'Fotoğraf Tamam'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickOnMap,
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Haritadan Seç'),
+                  ),
+                ),
+              ],
+            ),
+            if (_selectedLatLng != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Seçili Konum: ${_selectedLatLng!.latitude.toStringAsFixed(4)}, ${_selectedLatLng!.longitude.toStringAsFixed(4)}',
+                  style: TextStyle(fontSize: 11, color: Colors.teal.shade700),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _district,
+              decoration: const InputDecoration(labelText: 'İlçe (İstanbul)', border: OutlineInputBorder()),
+              items: kIstanbulDistricts
+                  .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                  .toList(),
+              onChanged: (v) => setState(() => _district = v!),
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: _category,
               decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
-              items: _categoryToInstitution.keys
-                  .map((k) => DropdownMenuItem(value: k, child: Text('$k (${_categoryToInstitution[k]})')))
+              items: categories
+                  .map((k) => DropdownMenuItem(value: k, child: Text('$k (${_institutionForCategory(k)})')))
                   .toList(),
               onChanged: (v) => setState(() => _category = v!),
             ),
@@ -575,17 +726,14 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
             FilledButton(
               onPressed: () {
                 if (_descController.text.trim().length < 5) return;
-                final inst = _categoryToInstitution[_category] == 'İlçe Belediyesi'
-                    ? '${widget.district} Belediyesi'
-                    : _categoryToInstitution[_category]!;
                 Navigator.pop(
                   context,
                   IssueItem(
                     id: DateTime.now().millisecondsSinceEpoch.toString(),
                     trackingCode: 'HS-34-${DateTime.now().millisecond + 10000}',
-                    district: widget.district,
+                    district: _district,
                     category: _category,
-                    institution: inst,
+                    institution: _institutionForCategory(_category),
                     description: _descController.text.trim(),
                     authorAlias: _isAnonymous ? 'Gizli Bildirimci' : 'Vatandaş',
                     isAnonymous: _isAnonymous,
@@ -593,6 +741,8 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
                     status: 'pending_community',
                     confirmCount: 0,
                     localImagePath: _photoPath,
+                    latitude: _selectedLatLng?.latitude,
+                    longitude: _selectedLatLng?.longitude,
                   ),
                 );
               },
@@ -604,4 +754,89 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
     );
   }
 }
-              
+
+class MapLocationPickerScreen extends StatefulWidget {
+  final LatLng initialLocation;
+  const MapLocationPickerScreen({super.key, required this.initialLocation});
+
+  @override
+  State<MapLocationPickerScreen> createState() => _MapLocationPickerScreenState();
+}
+
+class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
+  late LatLng _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _picked = widget.initialLocation;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Haritadan Konum Seç'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, _picked),
+            child: const Text('ONAYLA', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: _picked,
+              initialZoom: 14,
+              onTap: (_, point) => setState(() => _picked = point),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'org.halkinsesi.halkin_sesi',
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: _picked,
+                    width: 44,
+                    height: 44,
+                    child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            bottom: 20,
+            left: 16,
+            right: 16,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Sorunun olduğu noktaya dokunun', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text('${_picked.latitude.toStringAsFixed(5)}, ${_picked.longitude.toStringAsFixed(5)}'),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(context, _picked),
+                        child: const Text('Bu Konumu Kullan'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
