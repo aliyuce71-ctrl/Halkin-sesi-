@@ -1,0 +1,45 @@
+name: Halkin Sesi Android APK Uret
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodlari Cek
+        uses: actions/checkout@v4
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter Kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Android Yapisini Otomatik Olustur
+        run: |
+          mv lib/main.dart /tmp/main.dart
+          flutter create --org org.halkinsesi --project-name halkin_sesi .
+          mv /tmp/main.dart lib/main.dart
+          flutter pub add image_picker geolocator geocoding
+
+      - name: Kamera ve GPS Izinlerini Ekle
+        run: |
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+
+      - name: APK Derle
+        run: flutter build apk --release
+
+      - name: APK Dosyasini Indirmeye Hazirla
+        uses: actions/upload-artifact@v4
+        with:
+          name: halkin-sesi-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          
