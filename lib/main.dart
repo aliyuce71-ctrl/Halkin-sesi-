@@ -573,8 +573,8 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
               subtitle: const Text('Kimliğim gizli kalsın'),
               value: _isAnonymous,
               onChanged: (v) => setState(() => _isAnonymous = v),
-            ),FilledButton(
-              onPressed: () {
+            ),
+            FilledButton(onPressed: () {
                 if (_descController.text.trim().length < 5) return;
                 final inst = _categoryToInstitution[_category] == 'İlçe Belediyesi'
                     ? '${widget.district} Belediyesi'
@@ -598,5 +598,4 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
                 );
               },
               child: const Text('Bildirimi Gönder'),
-            
               
