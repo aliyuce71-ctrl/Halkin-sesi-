@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
 
 void main() {
   runApp(const HalkinSesiApp());
@@ -36,7 +35,7 @@ class IssueItem {
   final String authorAlias;
   final bool isAnonymous;
   final int daysWaiting;
-  String status; // pending_community, open, in_progress, resolved
+  String status;
   int confirmCount;
   bool pressNotified;
   final String? localImagePath;
@@ -68,6 +67,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedTab = 0;
   String _currentDistrict = 'Arnavutköy';
+  String _gpsStatus = 'İstanbul / Arnavutköy';
   String _selectedFilter = 'Tümü';
   final Set<String> _hiddenIssueIds = {};
   final Set<String> _blockedAuthors = {};
@@ -118,10 +118,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
-    _detectDistrict();
+    _detectLocation();
   }
 
-  Future<void> _detectDistrict() async {
+  Future<void> _detectLocation() async {
     try {
       LocationPermission perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
@@ -131,15 +131,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         return;
       }
       final pos = await Geolocator.getCurrentPosition();
-      final placemarks = await placemarkFromCoordinates(pos.latitude, pos.longitude);
-      if (placemarks.isNotEmpty && mounted) {
-        final subArea = placemarks.first.subAdministrativeArea;
-        if (subArea != null && subArea.isNotEmpty) {
-          setState(() => _currentDistrict = subArea);
-        }
+      if (mounted) {
+        setState(() {
+          _gpsStatus = 'İstanbul / $_currentDistrict (${pos.latitude.toStringAsFixed(3)}, ${pos.longitude.toStringAsFixed(3)})';
+        });
       }
     } catch (_) {
-      // Konum alınamazsa varsayılan İstanbul / Arnavutköy kalır
+      // Konum alınamazsa varsayılan metin kalır
     }
   }
 
@@ -238,8 +236,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           children: [
             const Text('Halkın Sesi', style: TextStyle(fontWeight: FontWeight.bold)),
             Text(
-              'İstanbul / $_currentDistrict',
-              style: const TextStyle(fontSize: 12, color: Colors.teal),
+              _gpsStatus,
+              style: const TextStyle(fontSize: 11, color: Colors.teal),
             ),
           ],
         ),
@@ -247,7 +245,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           IconButton(
             icon: const Icon(Icons.my_location),
             tooltip: 'Konumu Yenile',
-            onPressed: _detectDistrict,
+            onPressed: _detectLocation,
           ),
         ],
       ),
@@ -574,7 +572,8 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
               value: _isAnonymous,
               onChanged: (v) => setState(() => _isAnonymous = v),
             ),
-            FilledButton(onPressed: () {
+            FilledButton(
+              onPressed: () {
                 if (_descController.text.trim().length < 5) return;
                 final inst = _categoryToInstitution[_category] == 'İlçe Belediyesi'
                     ? '${widget.district} Belediyesi'
@@ -598,4 +597,11 @@ class _CreateIssueSheetState extends State<CreateIssueSheet> {
                 );
               },
               child: const Text('Bildirimi Gönder'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
               
