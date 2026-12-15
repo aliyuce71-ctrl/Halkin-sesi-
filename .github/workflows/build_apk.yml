@@ -23,23 +23,21 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Android Yapisini Otomatik Olustur
+      - name: Temiz Klasorde Proje Olustur ve Derle
         run: |
-          mv lib/main.dart /tmp/main.dart
+          mkdir -p /tmp/halkin_sesi_build
+          cp lib/main.dart /tmp/main.dart
+          cd /tmp/halkin_sesi_build
           flutter create --org org.halkinsesi --project-name halkin_sesi .
-          mv /tmp/main.dart lib/main.dart
+          cp /tmp/main.dart lib/main.dart
           flutter pub add image_picker geolocator geocoding
-
-      - name: Kamera ve GPS Izinlerini Ekle
-        run: |
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
-
-      - name: APK Derle
-        run: flutter build apk --release
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/app-release.apk"
 
       - name: APK Dosyasini Indirmeye Hazirla
         uses: actions/upload-artifact@v4
         with:
           name: halkin-sesi-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: app-release.apk
           
