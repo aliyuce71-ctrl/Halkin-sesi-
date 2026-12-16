@@ -623,10 +623,10 @@ class _CreateSheetState extends State<CreateSheet> {
       const SizedBox(height: 10),
       FilledButton(onPressed: () {
         if (_desc.text.trim().length < 5) return;
-        final now = DateTime.now(), code = 'HS-34-${now.millisecond + 10000}'
-       Navigator.pop(context, IssueItem(id: now.millisecondsSinceEpoch.toString(), code: code, seal: makeSeal('$code|$_district|${now.toIso8601String()}'), reporterId: widget.userId, district: _district, category: _cat, institution: activeInst, description: _desc.text.trim(), alias: widget.alias, createdAt: now, daysWaiting: 0, status: 'pending_admin', adminApproved: false, confirms: 0, imagePath: _photo, blurZones: List.of(_blurs), lat: _latLng?.latitude, lng: _latLng?.longitude));
+        final now = DateTime.now(), code = 'HS-34-${now.millisecond + 10000}';
+        Navigator.pop(context, IssueItem(id: now.millisecondsSinceEpoch.toString(), code: code, seal: makeSeal('$code|$_district|${now.toIso8601String()}'), reporterId: widget.userId, district: _district, category: _cat, institution: activeInst, description: _desc.text.trim(), alias: widget.alias, createdAt: now, daysWaiting: 0, status: 'pending_admin', adminApproved: false, confirms: 0, imagePath: _photo, blurZones: List.of(_blurs), lat: _latLng?.latitude, lng: _latLng?.longitude));
       }, child: const Text('Mühürle ve Yönetici Onayına Gönder')),
-                      ])));
+    ])));
   }
 }
 
