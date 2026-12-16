@@ -1,15 +1,28 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Color(0xFF042F2E),
+    statusBarIconBrightness: Brightness.light,
+  ));
   runApp(const HalkinSesiApp());
 }
 
-const List<String> kIstanbulDistricts = [
+const Color kDeepForest = Color(0xFF064E3B);
+const Color kEmeraldDark = Color(0xFF065F46);
+const Color kMintBg = Color(0xFFECFDF5);
+
+const List<String> kDistricts = [
+  'Tüm İstanbul',
   'Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar',
   'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş',
   'Beykoz', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece', 'Çatalca',
@@ -20,14 +33,57 @@ const List<String> kIstanbulDistricts = [
   'Tuzla', 'Ümraniye', 'Üsküdar', 'Zeytinburnu',
 ];
 
-const Set<String> kAnatolianDistricts = {
+const Set<String> kAnatolian = {
   'Adalar', 'Ataşehir', 'Beykoz', 'Çekmeköy', 'Kadıköy',
   'Kartal', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sultanbeyli',
   'Şile', 'Tuzla', 'Ümraniye', 'Üsküdar',
 };
 
-String electricProviderFor(String district) {
-  return kAnatolianDistricts.contains(district) ? 'AYEDAŞ' : 'BEDAŞ';
+String electricFor(String d) =>
+    d == 'Tüm İstanbul' ? 'BEDAŞ / AYEDAŞ' : (kAnatolian.contains(d) ? 'AYEDAŞ' : 'BEDAŞ');
+
+String makeSeal(String raw) {
+  int h = 0x811c9dc5;
+  for (final b in utf8.encode('HS_TRUST::$raw')) {
+    h ^= b;
+    h = (h * 0x01000193) & 0xFFFFFFFF;
+  }
+  return 'HS-SEAL-${h.toRadixString(16).toUpperCase().padLeft(8, '0')}';
+}
+
+String fmtDate(DateTime dt) =>
+    '${dt.day.toString().padLeft(2, '0')}.${dt.month.toString().padLeft(2, '0')}.${dt.year} '
+    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+const Set<String> kSafeWords = {
+  'İstanbul', 'Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar',
+  'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş',
+  'Beykoz', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece', 'Çatalca',
+  'Çekmeköy', 'Esenler', 'Esenyurt', 'Eyüpsultan', 'Fatih',
+  'Gaziosmanpaşa', 'Güngören', 'Kadıköy', 'Kağıthane', 'Kartal',
+  'Küçükçekmece', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sarıyer',
+  'Silivri', 'Sultanbeyli', 'Sultangazi', 'Şile', 'Şişli',
+  'Tuzla', 'Ümraniye', 'Üsküdar', 'Zeytinburnu', 'Belediyesi',
+  'Büyükşehir', 'Müdürlüğü', 'Mahallesi', 'Caddesi', 'Sokağı',
+  'Bulvarı', 'Meydanı', 'Parkı', 'Okulu', 'Hastanesi', 'Türk', 'Telekom',
+};
+
+String sanitizeText(String input) {
+  var out = input.replaceAll(RegExp(r'\b[1-9]\d{10}\b'), '[T.C. GİZLENDİ]');
+  out = out.replaceAll(
+    RegExp(r'\b(?:\+90|0)?\s*5\d{2}[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}\b'),
+    '[TELEFON GİZLENDİ]',
+  );
+  out = out.replaceAll(
+    RegExp(r'\b(0[1-9]|[1-7][0-9]|8[01])\s*[A-Za-zÇĞİÖŞÜçğıöşü]{1,3}\s*\d{2,4}\b'),
+    '[PLAKA GİZLENDİ]',
+  );
+  return out.replaceAllMapped(
+    RegExp(r'\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\b'),
+    (m) => (kSafeWords.contains(m.group(1)) || kSafeWords.contains(m.group(2)))
+        ? m.group(0)!
+        : '[İSİM GİZLENDİ]',
+  );
 }
 
 class HalkinSesiApp extends StatelessWidget {
@@ -40,168 +96,251 @@ class HalkinSesiApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF0F766E),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: kDeepForest,
+          primary: kDeepForest,
+          onPrimary: Colors.white,
+          secondary: kEmeraldDark,
+          surface: Colors.white,
+        ),
+        scaffoldBackgroundColor: kMintBg,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: kDeepForest,
+          foregroundColor: Colors.white,
+          iconTheme: IconThemeData(color: Colors.white),
+          elevation: 3,
+          surfaceTintColor: Colors.transparent,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(backgroundColor: kDeepForest, foregroundColor: Colors.white),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFFD1FAE5),
+          indicatorColor: kDeepForest,
+          surfaceTintColor: Colors.transparent,
+          iconTheme: WidgetStateProperty.resolveWith(
+            (s) => IconThemeData(color: s.contains(WidgetState.selected) ? Colors.white : kDeepForest),
+          ),
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: kDeepForest,
+          foregroundColor: Colors.white,
+        ),
       ),
-      home: const MainNavigationScreen(),
+      home: const MainScreen(),
     );
   }
 }
 
+class InstItem {
+  final String name, area, rate, avg;
+  final bool custom;
+  InstItem(this.name, this.area, this.rate, this.avg, {this.custom = false});
+}
+
 class IssueItem {
-  final String id;
-  final String trackingCode;
-  final String district;
-  final String category;
-  final String institution;
-  final String description;
-  final String authorAlias;
-  final bool isAnonymous;
+  final String id, code, seal, reporterId, district, category, institution, description, alias;
+  final DateTime createdAt;
   final int daysWaiting;
   String status;
-  int confirmCount;
-  bool pressNotified;
-  final String? localImagePath;
-  final double? latitude;
-  final double? longitude;
+  bool adminApproved, pressNotified;
+  int confirms;
+  final String? imagePath;
+  final List<Offset> blurZones;
+  final double? lat, lng;
 
   IssueItem({
     required this.id,
-    required this.trackingCode,
+    required this.code,
+    required this.seal,
+    required this.reporterId,
     required this.district,
     required this.category,
     required this.institution,
     required this.description,
-    required this.authorAlias,
-    required this.isAnonymous,
+    required this.alias,
+    required this.createdAt,
     required this.daysWaiting,
     required this.status,
-    required this.confirmCount,
+    required this.adminApproved,
+    required this.confirms,
     this.pressNotified = false,
-    this.localImagePath,
-    this.latitude,
-    this.longitude,
-  });
+    this.imagePath,
+    List<Offset>? blurZones,
+    this.lat,
+    this.lng,
+  }) : blurZones = blurZones ?? [];
 }
 
-class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
-
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
   @override
-  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+  State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _selectedTab = 0;
-  String _currentDistrict = 'Arnavutköy';
-  LatLng _currentLatLng = const LatLng(41.1856, 28.7412);
-  String _selectedFilter = 'Tümü';
-  final Set<String> _hiddenIssueIds = {};
-  final Set<String> _blockedAuthors = {};
+class _MainScreenState extends State<MainScreen> {
+  final String _userId = 'vatandas_01';
+  bool _admin = false;
+  int _tab = 0;
+  String _district = 'Arnavutköy';
+  LatLng _gps = const LatLng(41.1856, 28.7412);
+  String _filter = 'Tümü';
+  final Set<String> _hidden = {}, _blocked = {}, _confirmed = {};
+  final List<InstItem> _customInsts = [];
 
-  final List<IssueItem> _issues = [
+  late final List<IssueItem> _issues = [
     IssueItem(
-      id: '1',
-      trackingCode: 'HS-34-10482',
-      district: 'Arnavutköy',
-      category: 'Altyapı',
-      institution: 'Arnavutköy Belediyesi',
-      description: 'Ana cadde üzerindeki derin çukur yağmurda su doluyor, araçlar hasar görüyor.',
-      authorAlias: 'Gizli Bildirimci #4821',
-      isAnonymous: true,
-      daysWaiting: 6,
-      status: 'open',
-      confirmCount: 5,
-      pressNotified: true,
-      latitude: 41.1856,
-      longitude: 28.7412,
+      id: '1', code: 'HS-34-10482', seal: makeSeal('HS-34-10482'), reporterId: 'ornek_1',
+      district: 'Arnavutköy', category: 'Altyapı', institution: 'Arnavutköy Belediyesi',
+      description: 'Ana caddedeki derin çukur su doluyor, 34 ABC 123 plakalı araç hasar gördü.',
+      alias: 'Gizli Bildirimci #4821', createdAt: DateTime.now().subtract(const Duration(days: 8)),
+      daysWaiting: 8, status: 'open', adminApproved: true, confirms: 5, pressNotified: true,
+      lat: 41.1856, lng: 28.7412,
     ),
     IssueItem(
-      id: '2',
-      trackingCode: 'HS-34-10519',
-      district: 'Kadıköy',
-      category: 'Aydınlatma',
-      institution: 'AYEDAŞ',
-      description: 'Okul yolu üzerindeki 4 sokak lambası 2 haftadır yanmıyor.',
-      authorAlias: 'Gizli Bildirimci #9104',
-      isAnonymous: true,
-      daysWaiting: 2,
-      status: 'in_progress',
-      confirmCount: 4,
-      latitude: 40.9909,
-      longitude: 29.0293,
+      id: '2', code: 'HS-34-10519', seal: makeSeal('HS-34-10519'), reporterId: 'ornek_2',
+      district: 'Kadıköy', category: 'Aydınlatma', institution: 'AYEDAŞ',
+      description: 'Okul yolundaki 4 sokak lambası 2 haftadır yanmıyor, Ahmet Yılmaz durumu bildirdi.',
+      alias: 'Gizli Bildirimci #9104', createdAt: DateTime.now().subtract(const Duration(days: 3)),
+      daysWaiting: 3, status: 'in_progress', adminApproved: true, confirms: 4,
+      lat: 40.9909, lng: 29.0293,
     ),
     IssueItem(
-      id: '3',
-      trackingCode: 'HS-34-10603',
-      district: 'Arnavutköy',
-      category: 'Su / Kanalizasyon',
-      institution: 'İSKİ',
+      id: '3', code: 'HS-34-10603', seal: makeSeal('HS-34-10603'), reporterId: 'ornek_3',
+      district: 'Arnavutköy', category: 'Su / Kanalizasyon', institution: 'İSKİ',
       description: 'Park girişindeki rögar kapağı kırık, çocuklar için tehlike oluşturuyor.',
-      authorAlias: 'Misafir #3310',
-      isAnonymous: true,
-      daysWaiting: 0,
-      status: 'pending_community',
-      confirmCount: 2,
-      latitude: 41.1890,
-      longitude: 28.7380,
+      alias: 'Misafir #3310', createdAt: DateTime.now().subtract(const Duration(days: 1)),
+      daysWaiting: 1, status: 'pending_community', adminApproved: true, confirms: 2,
+      lat: 41.1890, lng: 28.7380,
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-    _detectLocation();
+    _detectGps();
   }
 
-  Future<void> _detectLocation() async {
+  Future<void> _detectGps() async {
     try {
-      LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        return;
-      }
+      var p = await Geolocator.checkPermission();
+      if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+      if (p == LocationPermission.denied || p == LocationPermission.deniedForever) return;
       final pos = await Geolocator.getCurrentPosition();
-      if (mounted) {
-        setState(() {
-          _currentLatLng = LatLng(pos.latitude, pos.longitude);
-        });
-      }
+      if (mounted) setState(() => _gps = LatLng(pos.latitude, pos.longitude));
     } catch (_) {}
   }
 
-  void _openDistrictPicker() {
+  List<InstItem> get _institutions {
+    final pre = _district == 'Tüm İstanbul' ? 'İstanbul İlçe' : _district;
+    return [
+      InstItem('$pre Belediyesi', 'Altyapı, Yol ve Temizlik', '%68', '2.4 İş Günü'),
+      InstItem('İBB (Büyükşehir Belediyesi)', 'Ana Arter ve Ulaşım', '%64', '3.1 İş Günü'),
+      InstItem(electricFor(_district), 'Elektrik ve Sokak Aydınlatması', '%74', '1.8 İş Günü'),
+      InstItem('İSKİ', 'Su, Kanalizasyon ve Rögar', '%81', '1.2 İş Günü'),
+      InstItem('İGDAŞ', 'Doğalgaz Hat Güvenliği', '%89', '0.8 İş Günü'),
+      InstItem('İETT', 'Duraklar ve Toplu Ulaşım', '%71', '2.1 İş Günü'),
+      InstItem('Türk Telekom / Altyapı', 'Açık Kablo ve Menhol Kapağı', '%58', '4.2 İş Günü'),
+      InstItem('Karayolları 1. Bölge Müd.', 'Otoyol ve Bağlantı Yolları', '%61', '3.8 İş Günü'),
+      InstItem('$pre Zabıta Müdürlüğü', 'Kaldırım İşgali ve Çevre', '%76', '1.5 İş Günü'),
+      InstItem('Çevre ve Şehircilik İl Müd.', 'Hafriyat ve Çevre Kirliliği', '%63', '3.5 İş Günü'),
+      ..._customInsts,
+    ];
+  }
+
+  void _addInstitutionDialog() {
+    final nameCtrl = TextEditingController();
+    final areaCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yetkili Kurum Ekle'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Kurum Adı', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: areaCtrl, decoration: const InputDecoration(labelText: 'Sorumluluk Alanı', border: OutlineInputBorder())),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().length < 2) return;
+              setState(() => _customInsts.add(InstItem(
+                    nameCtrl.text.trim(),
+                    areaCtrl.text.trim().isEmpty ? 'Kamu Hizmeti' : areaCtrl.text.trim(),
+                    'Yeni',
+                    'Takip Başladı',
+                    custom: true,
+                  )));
+              Navigator.pop(ctx);
+            },
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _toggleAdmin() {
+    if (_admin) {
+      setState(() => _admin = false);
+      return;
+    }
+    final pinCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yönetici Girişi (Şifre: 1234)'),
+        content: TextField(
+          controller: pinCtrl,
+          keyboardType: TextInputType.number,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Yönetici Şifresi', border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () {
+              if (pinCtrl.text.trim() == '1234') {
+                Navigator.pop(ctx);
+                setState(() => _admin = true);
+              }
+            },
+            child: const Text('Giriş'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _pickDistrict() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.7,
-        maxChildSize: 0.9,
-        builder: (_, scrollController) => Column(
+        builder: (_, sc) => Column(
           children: [
             const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'İstanbul İlçesi Seçin (39 İlçe)',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              padding: EdgeInsets.all(14),
+              child: Text('İstanbul İlçesi Seçin (39 İlçe)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
             const Divider(height: 1),
             Expanded(
               child: ListView.builder(
-                controller: scrollController,
-                itemCount: kIstanbulDistricts.length,
-                itemBuilder: (_, idx) {
-                  final d = kIstanbulDistricts[idx];
-                  final selected = d == _currentDistrict;
+                controller: sc,
+                itemCount: kDistricts.length,
+                itemBuilder: (_, i) {
+                  final d = kDistricts[i];
                   return ListTile(
-                    title: Text(d, style: TextStyle(fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
-                    trailing: selected ? const Icon(Icons.check, color: Colors.teal) : null,
+                    title: Text(d, style: TextStyle(fontWeight: d == _district ? FontWeight.bold : FontWeight.normal)),
+                    trailing: d == _district ? const Icon(Icons.check_circle, color: kDeepForest) : null,
                     onTap: () {
-                      setState(() => _currentDistrict = d);
+                      setState(() => _district = d);
                       Navigator.pop(ctx);
                     },
                   );
@@ -214,628 +353,180 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  List<IssueItem> get _visibleIssues {
-    return _issues.where((item) {
-      if (_hiddenIssueIds.contains(item.id)) return false;
-      if (_blockedAuthors.contains(item.authorAlias)) return false;
-      if (_selectedFilter == 'Seçili İlçe' && item.district != _currentDistrict) return false;
-      if (_selectedFilter == 'İlgisiz' && item.status != 'open') return false;
-      if (_selectedFilter == 'İşlemde' && item.status != 'in_progress') return false;
-      if (_selectedFilter == 'Onay Bekleyen' && item.status != 'pending_community') return false;
-      return true;
-    }).toList();
+  List<IssueItem> get _visibleIssues => _issues.where((e) {
+        if (_hidden.contains(e.id) || _blocked.contains(e.alias)) return false;
+        if (!_admin && !e.adminApproved) return false;
+        if (_district != 'Tüm İstanbul' && e.district != _district) return false;
+        if (_filter == 'Yönetici Onayı') return !e.adminApproved;
+        if (_filter == 'İlgisiz (7+ Gün)') return e.status == 'open';
+        if (_filter == 'İşlemde') return e.status == 'in_progress';
+        if (_filter == 'Onay Bekleyen') return e.status == 'pending_community';
+        if (_filter == 'Çözümlenen') return e.status == 'resolved';
+        return true;
+      }).toList();
+
+  bool _isDuplicate(IssueItem cand) {
+    for (final e in _issues) {
+      if (e.reporterId == _userId && e.district == cand.district && e.category == cand.category && e.status != 'resolved') {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _confirmIssue(IssueItem item) {
-    setState(() {
-      item.confirmCount += 1;
-      if (item.status == 'pending_community' && item.confirmCount >= 3) {
-        item.status = 'open';
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('3 vatandaş onayı tamamlandı! Sorun kuruma iletildi.')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Doğrulama eklendi (${item.confirmCount}/3).')),
-        );
-      }
-    });
+    if (_confirmed.contains(item.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bu sorunu zaten doğruladınız. Her kullanıcı 1 kez onay verebilir.')),
+      );
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Vatandaş Teyit Beyanı'),
+        content: Text('${item.code} numaralı sorunun sahada devam ettiğini bizzat gözlemlediğinizi onaylıyor musunuz?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _confirmed.add(item.id);
+                item.confirms++;
+                if (item.status == 'pending_community' && item.confirms >= 3) item.status = 'open';
+              });
+            },
+            child: const Text('Doğruluyorum'),
+          ),
+        ],
+      ),
+    );
   }
 
-  void _showModerationMenu(IssueItem item) {
+  void _openAudit(IssueItem item) {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.flag_outlined, color: Colors.orange),
-              title: const Text('İçeriği Raporla ve Gizle'),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _hiddenIssueIds.add(item.id));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Raporunuz alındı ve içerik gizlendi.')),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.block, color: Colors.red),
-              title: const Text('Bu Kullanıcıyı Engelle', style: TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.pop(ctx);
-                setState(() => _blockedAuthors.add(item.authorAlias));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Kullanıcı engellendi.')),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openCreateIssueSheet() async {
-    final newIssue = await showModalBottomSheet<IssueItem>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => CreateIssueSheet(
-        initialDistrict: _currentDistrict,
-        initialLatLng: _currentLatLng,
-      ),
-    );
-    if (newIssue != null) {
-      setState(() => _issues.insert(0, newIssue));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bildiriminiz kaydedildi.')),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      _buildFeedPage(),
-      _buildInstitutionsPage(),
-      _buildAccountPage(),
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: InkWell(
-          onTap: _openDistrictPicker,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Halkın Sesi', style: TextStyle(fontWeight: FontWeight.bold)),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'İstanbul / $_currentDistrict',
-                    style: const TextStyle(fontSize: 12, color: Colors.teal, fontWeight: FontWeight.w600),
-                  ),
-                  const Icon(Icons.arrow_drop_down, size: 18, color: Colors.teal),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.my_location),
-            tooltip: 'GPS Yenile',
-            onPressed: _detectLocation,
-          ),
-        ],
-      ),
-      body: pages[_selectedTab],
-      floatingActionButton: _selectedTab == 0
-          ? FloatingActionButton.extended(
-              onPressed: _openCreateIssueSheet,
-              icon: const Icon(Icons.camera_alt),
-              label: const Text('Belgele'),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTab,
-        onDestinationSelected: (i) => setState(() => _selectedTab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.feed_outlined), label: 'Akış'),
-          NavigationDestination(icon: Icon(Icons.account_balance_outlined), label: 'Kurumlar'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Hesap'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeedPage() {
-    final filters = ['Tümü', 'Seçili İlçe', 'İlgisiz', 'İşlemde', 'Onay Bekleyen'];
-    final items = _visibleIssues;
-
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: const Color(0xFFCCFBF1),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: const Text(
-            'Bağımsızlık, şeffaflık ve doğruluk temel ilkemizdir.',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF115E59)),
-          ),
-        ),
-        SizedBox(
-          height: 50,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            itemCount: filters.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (_, idx) {
-              final f = filters[idx];
-              return ChoiceChip(
-                label: Text(f),
-                selected: _selectedFilter == f,
-                onSelected: (_) => setState(() => _selectedFilter = f),
-              );
-            },
-          ),
-        ),
-        Expanded(
-          child: items.isEmpty
-              ? const Center(child: Text('Bu filtrede kayıt bulunmuyor.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
-                  itemCount: items.length,
-                  itemBuilder: (_, idx) => _buildIssueCard(items[idx]),
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildIssueCard(IssueItem item) {
-    Color badgeColor = Colors.grey;
-    String badgeText = 'Doğrulama Bekliyor (${item.confirmCount}/3)';
-
-    if (item.status == 'open') {
-      badgeColor = Colors.red.shade700;
-      badgeText = item.pressNotified
-          ? 'İLGİSİZ • ${item.daysWaiting} Gün • Basına İletildi'
-          : 'Kuruma İletildi • ${item.daysWaiting} Gündür Yanıt Yok';
-    } else if (item.status == 'in_progress') {
-      badgeColor = Colors.orange.shade800;
-      badgeText = 'İşlemde • Kurum Yanıtladı';
-    } else if (item.status == 'resolved') {
-      badgeColor = Colors.green.shade700;
-      badgeText = 'Çözümlendi';
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            color: badgeColor,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    badgeText,
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Text(item.trackingCode, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-              ],
-            ),
-          ),
-          if (item.localImagePath != null)
-            Image.file(File(item.localImagePath!), height: 180, width: double.infinity, fit: BoxFit.cover),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Chip(
-                      label: Text(item.institution, style: const TextStyle(fontSize: 11)),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(item.category, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.more_vert, size: 20),
-                      onPressed: () => _showModerationMenu(item),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(item.description, style: const TextStyle(fontSize: 14)),
-                if (item.latitude != null && item.longitude != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 14, color: Colors.teal),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Konum: ${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
-                        style: TextStyle(fontSize: 11, color: Colors.teal.shade700),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${item.authorAlias} • ${item.district}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _confirmIssue(item),
-                      icon: const Icon(Icons.verified_outlined, size: 16),
-                      label: Text('Doğrula (${item.confirmCount})'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInstitutionsPage() {
-    final institutions = [
-      {'name': '$_currentDistrict Belediyesi', 'rate': '%68', 'avg': '2.4 İş Günü'},
-      {'name': '${electricProviderFor(_currentDistrict)} (Elektrik)', 'rate': '%74', 'avg': '1.8 İş Günü'},
-      {'name': 'İSKİ (Su / Kanalizasyon)', 'rate': '%81', 'avg': '1.2 İş Günü'},
-      {'name': 'İBB Altyapı', 'rate': '%62', 'avg': '3.1 İş Günü'},
-    ];
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: institutions.length,
-      itemBuilder: (_, idx) {
-        final inst = institutions[idx];
-        return Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.account_balance)),
-            title: Text(inst['name']!, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('Ortalama Yanıt: ${inst['avg']}'),
-            trailing: Chip(
-              label: Text('Çözüm ${inst['rate']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildAccountPage() {
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        const ListTile(
-          leading: Icon(Icons.shield_outlined, color: Colors.teal),
-          title: Text('Gizli Kimlik Koruması Aktif'),
-          subtitle: Text('Bildirimlerinizde kimliğiniz kurumlara ve diğer kullanıcılara gösterilmez.'),
-        ),
-        const Divider(),
-        const ListTile(
-          leading: Icon(Icons.newspaper_outlined, color: Colors.indigo),
-          title: Text('3 İş Günü Yerel Basın Kuralı'),
-          subtitle: Text('3 vatandaşın doğruladığı sorun 3 iş günü yanıtlanmazsa yerel basına bilgi notu düşer.'),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.delete_forever, color: Colors.red),
-          title: const Text('Hesabımı Kalıcı Olarak Sil', style: TextStyle(color: Colors.red)),
-          subtitle: const Text('KVKK kapsamında kişisel verilerinizi silin'),
-          onTap: () {
-            showDialog(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Hesabı Sil'),
-                content: const Text('Kişisel verileriniz kalıcı olarak silinecektir. Onaylıyor musunuz?'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Hesap silme talebiniz işleme alındı.')),
-                      );
-                    },
-                    child: const Text('Sil'),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class CreateIssueSheet extends StatefulWidget {
-  final String initialDistrict;
-  final LatLng initialLatLng;
-     const CreateIssueSheet({
-    super.key,
-    required this.initialDistrict,
-    required this.initialLatLng,
-  });
-
-  @override
-  State<CreateIssueSheet> createState() => _CreateIssueSheetState();
-}
-
-class _CreateIssueSheetState extends State<CreateIssueSheet> {
-  final _descController = TextEditingController();
-  final _picker = ImagePicker();
-  String? _photoPath;
-  late String _district;
-  LatLng? _selectedLatLng;
-  String _category = 'Altyapı';
-  bool _isAnonymous = true;
-  bool _isEmergency = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _district = widget.initialDistrict;
-    _selectedLatLng = widget.initialLatLng;
-  }
-
-  String _institutionForCategory(String cat) {
-    if (cat == 'Aydınlatma') return electricProviderFor(_district);
-    if (cat == 'Su / Kanalizasyon') return 'İSKİ';
-    return '$_district Belediyesi';
-  }
-
-  Future<void> _takePhoto() async {
-    final XFile? file = await _picker.pickImage(source: ImageSource.camera, imageQuality: 75);
-    if (file != null && mounted) {
-      setState(() => _photoPath = file.path);
-    }
-  }
-
-  Future<void> _pickOnMap() async {
-    final picked = await Navigator.push<LatLng>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MapLocationPickerScreen(
-          initialLocation: _selectedLatLng ?? widget.initialLatLng,
-        ),
-      ),
-    );
-    if (picked != null && mounted) {
-      setState(() => _selectedLatLng = picked);
-    }
-  }
-
-  void _checkEmergency(String text) {
-    final lower = text.toLowerCase();
-    final alert = lower.contains('gaz') || lower.contains('yangın') || lower.contains('elektrik');
-    if (alert != _isEmergency) setState(() => _isEmergency = alert);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final categories = ['Altyapı', 'Aydınlatma', 'Su / Kanalizasyon', 'Çevre / Çöp'];
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-      child: SingleChildScrollView(
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Yeni Sorun Belgele', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Denetim Dosyası • ${item.code}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
+            const Divider(),
+            Text('Dijital Mühür: ${item.seal}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            Text('Zaman Damgası: ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 12)),
+            Text('Kurum / İlçe: ${item.institution} (${item.district})', style: const TextStyle(fontSize: 12)),
+            Text('KVKK Gizlilik: İsim, plaka, telefon, T.C. ve ${item.blurZones.length} görsel alan korumalı', style: const TextStyle(fontSize: 12)),
+            Text('Durum: ${item.adminApproved ? "Yönetici Onaylı (${item.confirms}/3 teyit)" : "Yönetici İncelemesi Bekliyor"}', style: const TextStyle(fontSize: 12)),
             const SizedBox(height: 12),
-            if (_isEmergency)
-              Container(
-                padding: const EdgeInsets.all(10),
-                margin: const EdgeInsets.only(bottom: 12),
-                color: Colors.red.shade100,
-                child: const Text(
-                  'ACİL DURUM: Can güvenliği riski varsa beklemeden 112 / 187 / 186 acil hatlarını arayın!',
-                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _takePhoto,
-                    icon: const Icon(Icons.camera_alt),
-                    label: Text(_photoPath == null ? 'Fotoğraf Çek' : 'Fotoğraf Tamam'),
+            if (_admin && !item.adminApproved)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        setState(() => _issues.removeWhere((x) => x.id == item.id));
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('Reddet / Sil', style: TextStyle(color: Colors.red)),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _pickOnMap,
-                    icon: const Icon(Icons.map_outlined),
-                    label: const Text('Haritadan Seç'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        setState(() {
+                          item.adminApproved = true;
+                          item.status = 'pending_community';
+                        });
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('Onayla ve Yayınla'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            if (_selectedLatLng != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Seçili Konum: ${_selectedLatLng!.latitude.toStringAsFixed(4)}, ${_selectedLatLng!.longitude.toStringAsFixed(4)}',
-                  style: TextStyle(fontSize: 11, color: Colors.teal.shade700),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _district,
-              decoration: const InputDecoration(labelText: 'İlçe (İstanbul)', border: OutlineInputBorder()),
-              items: kIstanbulDistricts
-                  .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                  .toList(),
-              onChanged: (v) => setState(() => _district = v!),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _category,
-              decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
-              items: categories
-                  .map((k) => DropdownMenuItem(value: k, child: Text('$k (${_institutionForCategory(k)})')))
-                  .toList(),
-              onChanged: (v) => setState(() => _category = v!),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _descController,
-              maxLines: 3,
-              onChanged: _checkEmergency,
-              decoration: const InputDecoration(
-                labelText: 'Sorunu kısaca açıklayın',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Gizli Bildirimci Modu'),
-              subtitle: const Text('Kimliğim gizli kalsın'),
-              value: _isAnonymous,
-              onChanged: (v) => setState(() => _isAnonymous = v),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (_descController.text.trim().length < 5) return;
-                Navigator.pop(
-                  context,
-                  IssueItem(
-                    id: DateTime.now().millisecondsSinceEpoch.toString(),
-                    trackingCode: 'HS-34-${DateTime.now().millisecond + 10000}',
-                    district: _district,
-                    category: _category,
-                    institution: _institutionForCategory(_category),
-                    description: _descController.text.trim(),
-                    authorAlias: _isAnonymous ? 'Gizli Bildirimci' : 'Vatandaş',
-                    isAnonymous: _isAnonymous,
-                    daysWaiting: 0,
-                    status: 'pending_community',
-                    confirmCount: 0,
-                    localImagePath: _photoPath,
-                    latitude: _selectedLatLng?.latitude,
-                    longitude: _selectedLatLng?.longitude,
-                  ),
-                );
-              },
-              child: const Text('Bildirimi Gönder'),
-            ),
+                ],
+              )
+            else if (_admin && item.adminApproved)
+              Wrap(
+                spacing: 8,
+                children: [
+                  ActionChip(label: const Text('İşlemde'), onPressed: () { setState(() => item.status = 'in_progress'); Navigator.pop(ctx); }),
+                  ActionChip(label: const Text('Çözümlendi'), onPressed: () { setState(() => item.status = 'resolved'); Navigator.pop(ctx); }),
+                  ActionChip(label: const Text('İlgisiz'), onPressed: () { setState(() => item.status = 'open'); Navigator.pop(ctx); }),
+                ],
+              )
+            else
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
           ],
         ),
       ),
     );
   }
-}
 
-class MapLocationPickerScreen extends StatefulWidget {
-  final LatLng initialLocation;
-  const MapLocationPickerScreen({super.key, required this.initialLocation});
-
-  @override
-  State<MapLocationPickerScreen> createState() => _MapLocationPickerScreenState();
-}
-
-class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
-  late LatLng _picked;
-
-  @override
-  void initState() {
-    super.initState();
-    _picked = widget.initialLocation;
+  void _openCreate() async {
+    final res = await showModalBottomSheet<IssueItem>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => CreateSheet(
+        userId: _userId,
+        district: _district == 'Tüm İstanbul' ? 'Arnavutköy' : _district,
+        gps: _gps,
+        institutions: _institutions,
+        onAddInst: _addInstitutionDialog,
+      ),
+    );
+    if (res == null) return;
+    if (_isDuplicate(res)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Aynı kişi aynı sorunu yalnızca 1 kez bildirebilir!')),
+        );
+      }
+      return;
+    }
+    setState(() => _issues.insert(0, res));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Mühürlendi (${res.seal}). Yüz/plaka kontrolü için yönetici onayına gönderildi.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final pendingCount = _issues.where((e) => !e.adminApproved).length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Haritadan Konum Seç'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, _picked),
-            child: const Text('ONAYLA', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
+        title: InkWell(
+          onTap: _pickDistrict,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.verified_user, size: 18, color: Color(0xFFA7F3D0)),
+                  const SizedBox(width: 6),
+                  const Text('Halkın Sesi', style: TextStyle(fontWeight: FontWeight.bold)),
+                  if (_admin) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(4)),
+                      child: const Text('YÖNETİCİ', style: TextStyle(fontSize: 10, color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
         ],
       ),
-      body: Stack(
+      body: FlutterMap(
+        options: MapOptions(initialCenter: _p, initialZoom: 14, onTap: (_, pt) => setState(() => _p = pt)),
         children: [
-          FlutterMap(
-            options: MapOptions(
-              initialCenter: _picked,
-              initialZoom: 14,
-              onTap: (_, point) => setState(() => _picked = point),
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'org.halkinsesi.halkin_sesi',
-              ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: _picked,
-                    width: 44,
-                    height: 44,
-                    child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Positioned(
-            bottom: 20,
-            left: 16,
-            right: 16,
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Sorunun olduğu noktaya dokunun', style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                    Text('${_picked.latitude.toStringAsFixed(5)}, ${_picked.longitude.toStringAsFixed(5)}'),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context, _picked),
-                        child: const Text('Bu Konumu Kullan'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'org.halkinsesi.halkin_sesi'),
+          MarkerLayer(markers: [Marker(point: _p, width: 44, height: 44, child: const Icon(Icons.location_pin, color: Colors.red, size: 44))]),
         ],
       ),
     );
   }
-}
+                  }
+        
