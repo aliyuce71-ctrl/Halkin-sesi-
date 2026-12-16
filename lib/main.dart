@@ -424,4 +424,250 @@ class _MainScreenState extends State<MainScreen> {
       Expanded(
         child: items.isEmpty
             ? const Center(child: Text('Kayıt bulunmuyor.'))
-            : ListView.bu
+            : ListView.builder(padding: const EdgeInsets.fromLTRB(12, 4, 12, 80), itemCount: items.length, itemBuilder: (_, i) => _buildCard(items[i])),
+      ),
+    ]);
+  }
+
+  Widget _buildCard(IssueItem item) {
+    Color badge = const Color(0xFF334155);
+    String label = 'Doğrulama Bekliyor (${item.confirms}/3)';
+    if (!item.adminApproved) { badge = Colors.deepPurple.shade800; label = 'YÖNETİCİ ONAYI BEKLİYOR'; }
+    else if (item.status == 'open') { badge = const Color(0xFF991B1B); label = (item.pressNotified || item.daysWaiting >= 7) ? 'İLGİSİZ • ${item.daysWaiting} Gün • Basına İletildi' : 'Kuruma İletildi • ${item.daysWaiting} Gün'; }
+    else if (item.status == 'in_progress') { badge = const Color(0xFFB45309); label = 'İşlemde • Kurum İncelemesinde'; }
+    else if (item.status == 'resolved') { badge = kDeepForest; label = 'Çözümlendi'; }
+
+    final text = _admin ? item.description : sanitizeText(item.description);
+    final done = _confirmed.contains(item.id);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12), clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0x40064E3B))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: double.infinity, color: badge, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
+            Text(item.code, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          ]),
+        ),
+        if (item.imagePath != null)
+          LayoutBuilder(builder: (_, c) {
+            final w = c.maxWidth;
+            return Stack(children: [
+              Image.file(File(item.imagePath!), height: 190, width: w, fit: BoxFit.cover),
+              if (!_admin) ...item.blurZones.map((pt) => Positioned(
+                left: (pt.dx * w - 36).clamp(0.0, w - 72), top: (pt.dy * 190 - 22).clamp(0.0, 146),
+                child: ClipRRect(borderRadius: BorderRadius.circular(8), child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: Container(width: 72, height: 44, color: Colors.black12))),
+              )),
+            ]);
+          }),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Chip(backgroundColor: const Color(0xFFD1FAE5), label: Text(item.institution, style: const TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.bold)), visualDensity: VisualDensity.compact)),
+              const SizedBox(width: 6),
+              Text(item.category, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+              IconButton(icon: const Icon(Icons.more_vert, size: 20), onPressed: () => _openAudit(item)),
+            ]),
+            Text(text, style: const TextStyle(fontSize: 14)),
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => _openAudit(item),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFA7F3D0))),
+                child: Row(children: [
+                  const Icon(Icons.verified_user, size: 14, color: kDeepForest),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text('${item.seal} • ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.w600))),
+                  const Text('Denetim', style: TextStyle(fontSize: 11, color: kDeepForest, decoration: TextDecoration.underline)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_admin && !item.adminApproved)
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => setState(() => _issues.removeWhere((x) => x.id == item.id)), child: const Text('Reddet', style: TextStyle(color: Colors.red)))),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton(onPressed: () => setState(() { item.adminApproved = true; item.status = 'pending_community'; }), child: const Text('İzin Ver ve Yayınla'))),
+              ])
+            else
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text('${item.alias} • ${item.district}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
+                  onPressed: () => _confirmIssue(item),
+                  icon: Icon(done ? Icons.verified : Icons.verified_outlined, size: 16),
+                  label: Text(done ? 'Teyit Edildi (${item.confirms})' : 'Doğrula (${item.confirms})'),
+                ),
+              ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildInstitutions() {
+    final list = _institutions;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text('Kurumlar (${list.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
+          FilledButton.icon(onPressed: _addInstDialog, icon: const Icon(Icons.add_business, size: 18), label: const Text('Yetkili Kurum Ekle')),
+        ]),
+      ),
+      Expanded(child: ListView.builder(
+        padding: const EdgeInsets.all(12), itemCount: list.length,
+        itemBuilder: (_, i) {
+          final inst = list[i];
+          return Card(child: ListTile(
+            leading: const CircleAvatar(backgroundColor: Color(0xFFD1FAE5), child: Icon(Icons.account_balance, color: kDeepForest)),
+            title: Text(inst.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('${inst.area} • Ort: ${inst.avg}'),
+            trailing: Chip(backgroundColor: const Color(0xFFD1FAE5), label: Text(inst.rate, style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest))),
+          ));
+        },
+      )),
+    ]);
+  }
+
+  Widget _buildAccount(int pendingCount) {
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Container(
+        padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(10)),
+        child: const Text('Resmi Kurum Bilgilendirmesi: Halkın Sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.', style: TextStyle(fontSize: 12, color: kDeepForest, fontWeight: FontWeight.w600)),
+      ),
+      SwitchListTile(title: Text(_admin ? 'Yönetici Modu Açık' : 'Yönetici Moduna Geç'), subtitle: Text('Onay bekleyen $pendingCount bildirim (Test Şifresi: 1234)'), value: _admin, onChanged: (_) => _toggleAdmin()),
+      const ListTile(leading: Icon(Icons.blur_on, color: kDeepForest), title: Text('KVKK Gizlilik ve 7 İş Günü Kuralı'), subtitle: Text('Yüz, plaka ve isimler gizlenir; 3 vatandaş onaylı sorun 7 iş günü yanıtsız kalırsa basına iletilir.')),
+    ]);
+  }
+}
+
+class CreateSheet extends StatefulWidget {
+  final String userId, district;
+  final LatLng gps;
+  final List<InstItem> institutions;
+  final VoidCallback onAddInst;
+  const CreateSheet({super.key, required this.userId, required this.district, required this.gps, required this.institutions, required this.onAddInst});
+  @override
+  State<CreateSheet> createState() => _CreateSheetState();
+}
+
+class _CreateSheetState extends State<CreateSheet> {
+  final _desc = TextEditingController(), _picker = ImagePicker();
+  String? _photo, _inst;
+  final List<Offset> _blurs = [];
+  late String _district;
+  LatLng? _latLng;
+  String _cat = 'Altyapı';
+  bool _anon = true;
+
+  @override
+  void initState() { super.initState(); _district = widget.district; _latLng = widget.gps; }
+
+  String _defaultInst(String c) {
+    if (c == 'Aydınlatma') return electricFor(_district);
+    if (c == 'Su / Kanalizasyon') return 'İSKİ';
+    if (c == 'Doğalgaz') return 'İGDAŞ';
+    if (c == 'Toplu Ulaşım') return 'İETT';
+    return '$_district Belediyesi';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dists = kDistricts.where((d) => d != 'Tüm İstanbul').toList();
+    final cats = ['Altyapı', 'Aydınlatma', 'Su / Kanalizasyon', 'Doğalgaz', 'Toplu Ulaşım', 'Çevre / Çöp'];
+    final names = widget.institutions.map((e) => e.name).toSet().toList();
+    final activeInst = (_inst != null && names.contains(_inst)) ? _inst! : _defaultInst(_cat);
+    if (!names.contains(activeInst)) names.insert(0, activeInst);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Yeni Sorun Belgele', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDeepForest)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: () async {
+            final f = await _picker.pickImage(source: ImageSource.camera, imageQuality: 75);
+            if (f != null && mounted) setState(() { _photo = f.path; _blurs.clear(); });
+          }, icon: const Icon(Icons.camera_alt), label: Text(_photo == null ? 'Fotoğraf Çek' : 'Yeniden Çek'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton.icon(onPressed: () async {
+            final p = await Navigator.push<LatLng>(context, MaterialPageRoute(builder: (_) => MapPicker(initial: _latLng ?? widget.gps)));
+            if (p != null && mounted) setState(() => _latLng = p);
+          }, icon: const Icon(Icons.map_outlined), label: const Text('Haritadan Seç'))),
+        ]),
+        if (_photo != null) ...[
+          const SizedBox(height: 6),
+          const Text('Yüz/plaka gizlemek için fotoğrafa dokunun:', style: TextStyle(fontSize: 11, color: kDeepForest)),
+          LayoutBuilder(builder: (_, c) {
+            final w = c.maxWidth;
+            return GestureDetector(
+              onTapDown: (d) => setState(() => _blurs.add(Offset((d.localPosition.dx / w).clamp(0, 1), (d.localPosition.dy / 160).clamp(0, 1)))),
+              child: Stack(children: [
+                Image.file(File(_photo!), width: w, height: 160, fit: BoxFit.cover),
+                ..._blurs.map((pt) => Positioned(
+                  left: (pt.dx * w - 35).clamp(0.0, w - 70), top: (pt.dy * 160 - 20).clamp(0.0, 120),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(6), child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: Container(width: 70, height: 40, color: Colors.black12))),
+                )),
+              ]),
+            );
+          }),
+        ],
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(value: _district, decoration: const InputDecoration(labelText: 'İlçe', border: OutlineInputBorder()), items: dists.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(), onChanged: (v) => setState(() { _district = v!; _inst = null; })),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(value: _cat, decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()), items: cats.map((k) => DropdownMenuItem(value: k, child: Text(k))).toList(), onChanged: (v) => setState(() { _cat = v!; _inst = null; })),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: DropdownButtonFormField<String>(value: activeInst, isExpanded: true, decoration: const InputDecoration(labelText: 'Yetkili Kurum', border: OutlineInputBorder()), items: names.map((n) => DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis))).toList(), onChanged: (v) => setState(() => _inst = v))),
+          const SizedBox(width: 6),
+          IconButton.filledTonal(onPressed: () { Navigator.pop(context); widget.onAddInst(); }, icon: const Icon(Icons.add_business)),
+        ]),
+        const SizedBox(height: 8),
+        TextField(controller: _desc, maxLines: 3, decoration: const InputDecoration(labelText: 'Sorunu açıklayın', border: OutlineInputBorder())),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Gizli Bildirimci Modu'), value: _anon, onChanged: (v) => setState(() => _anon = v)),
+        FilledButton(onPressed: () {
+          if (_desc.text.trim().length < 5) return;
+          final now = DateTime.now(), code = 'HS-34-${now.millisecond + 10000}';
+          Navigator.pop(context, IssueItem(
+            id: now.millisecondsSinceEpoch.toString(), code: code, seal: makeSeal('$code|$_district|${now.toIso8601String()}'),
+            reporterId: widget.userId, district: _district, category: _cat, institution: activeInst,
+            description: _desc.text.trim(), alias: _anon ? 'Gizli Bildirimci' : 'Vatandaş', createdAt: now,
+            daysWaiting: 0, status: 'pending_admin', adminApproved: false, confirms: 0,
+            imagePath: _photo, blurZones: List.of(_blurs), lat: _latLng?.latitude, lng: _latLng?.longitude,
+          ));
+        }, child: const Text('Mühürle ve Yönetici Onayına Gönder')),
+      ])),
+    );
+  }
+}
+
+class MapPicker extends StatefulWidget {
+  final LatLng initial;
+  const MapPicker({super.key, required this.initial});
+  @override
+  State<MapPicker> createState() => _MapPickerState();
+}
+
+class _MapPickerState extends State<MapPicker> {
+  late LatLng _p;
+  @override
+  void initState() { super.initState(); _p = widget.initial; }
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Haritadan Konum Seç'), actions: [TextButton(onPressed: () => Navigator.pop(context, _p), child: const Text('ONAYLA', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)))]),
+      body: FlutterMap(
+        options: MapOptions(initialCenter: _p, initialZoom: 14, onTap: (_, pt) => setState(() => _p = pt)),
+        children: [
+          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'org.halkinsesi.halkin_sesi'),
+          MarkerLayer(markers: [Marker(point: _p, width: 44, height: 44, child: const Icon(Icons.location_pin, color: Colors.red, size: 44))]),
+        ],
+      ),
+    );
+  }
+}
