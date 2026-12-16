@@ -21,6 +21,8 @@ const Color kDeepForest = Color(0xFF064E3B);
 const Color kEmeraldDark = Color(0xFF065F46);
 const Color kMintBg = Color(0xFFECFDF5);
 
+enum AccountMode { registered, unregistered, hidden }
+
 const List<String> kDistricts = [
   'Tüm İstanbul', 'Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar',
   'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş', 'Beykoz',
@@ -50,6 +52,9 @@ String makeSeal(String raw) {
 String fmtDate(DateTime dt) =>
     '${dt.day.toString().padLeft(2, '0')}.${dt.month.toString().padLeft(2, '0')}.${dt.year} '
     '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+String rankTitle(int pts) =>
+    pts >= 100 ? 'Altın Kent Denetçisi' : (pts >= 50 ? 'Gümüş Gözlemci' : 'Bronz Vatandaş');
 
 const Set<String> kSafeWords = {
   'İstanbul', 'Belediyesi', 'Büyükşehir', 'Müdürlüğü', 'Mahallesi', 'Caddesi',
@@ -139,15 +144,28 @@ class _MainScreenState extends State<MainScreen> {
   String _district = 'Arnavutköy';
   LatLng _gps = const LatLng(41.1856, 28.7412);
   String _filter = 'Tümü';
+  AccountMode _accountMode = AccountMode.hidden;
+  String _regName = '';
+  String _regEmail = '';
+  int _myPoints = 30;
+
   final Set<String> _hidden = {}, _confirmed = {};
   final List<InstItem> _customInsts = [];
+
+  String get _currentAlias {
+    if (_accountMode == AccountMode.registered) {
+      return _regName.trim().isNotEmpty ? '${_regName.trim()} (Kayıtlı)' : 'Kayıtlı Vatandaş #1042';
+    }
+    if (_accountMode == AccountMode.unregistered) return 'Kayıtsız Misafir #3310';
+    return 'Gizli Bildirimci #4821';
+  }
 
   late final List<IssueItem> _issues = [
     IssueItem(
       id: '1', code: 'HS-34-10482', seal: makeSeal('HS-34-10482'), reporterId: 'ornek_1',
       district: 'Arnavutköy', category: 'Altyapı', institution: 'Arnavutköy Belediyesi',
       description: 'Ana caddedeki derin çukur su doluyor, 34 ABC 123 plakalı araç hasar gördü.',
-      alias: 'Gizli Bildirimci #4821', createdAt: DateTime.now().subtract(const Duration(days: 8)),
+      alias: 'Gizli Bildirimci #7712', createdAt: DateTime.now().subtract(const Duration(days: 8)),
       daysWaiting: 8, status: 'open', adminApproved: true, confirms: 5, pressNotified: true,
       lat: 41.1856, lng: 28.7412,
     ),
@@ -155,7 +173,7 @@ class _MainScreenState extends State<MainScreen> {
       id: '2', code: 'HS-34-10519', seal: makeSeal('HS-34-10519'), reporterId: 'ornek_2',
       district: 'Kadıköy', category: 'Aydınlatma', institution: 'AYEDAŞ',
       description: 'Okul yolundaki 4 sokak lambası 2 haftadır yanmıyor, Ahmet Yılmaz durumu bildirdi.',
-      alias: 'Gizli Bildirimci #9104', createdAt: DateTime.now().subtract(const Duration(days: 3)),
+      alias: 'Kayıtlı Üye #2094', createdAt: DateTime.now().subtract(const Duration(days: 3)),
       daysWaiting: 3, status: 'in_progress', adminApproved: true, confirms: 4,
       lat: 40.9909, lng: 29.0293,
     ),
@@ -163,7 +181,7 @@ class _MainScreenState extends State<MainScreen> {
       id: '3', code: 'HS-34-10603', seal: makeSeal('HS-34-10603'), reporterId: 'ornek_3',
       district: 'Arnavutköy', category: 'Su / Kanalizasyon', institution: 'İSKİ',
       description: 'Park girişindeki rögar kapağı kırık, çocuklar için tehlike oluşturuyor.',
-      alias: 'Misafir #3310', createdAt: DateTime.now().subtract(const Duration(days: 1)),
+      alias: 'Kayıtsız Misafir #9104', createdAt: DateTime.now().subtract(const Duration(days: 1)),
       daysWaiting: 1, status: 'pending_community', adminApproved: true, confirms: 2,
       lat: 41.1890, lng: 28.7380,
     ),
@@ -289,7 +307,7 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Vatandaş Teyit Beyanı'),
-        content: Text('${item.code} numaralı sorunun sahada devam ettiğini bizzat gözlemlediğinizi onaylıyor musunuz?'),
+        content: Text('${item.code} numaralı sorunun sahada devam ettiğini bizzat gözlemlediğinizi onaylıyor musunuz? (+5 Puan)'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
           FilledButton(onPressed: () {
@@ -297,11 +315,24 @@ class _MainScreenState extends State<MainScreen> {
             setState(() {
               _confirmed.add(item.id);
               item.confirms++;
+              _myPoints += 5;
               if (item.status == 'pending_community' && item.confirms >= 3) item.status = 'open';
             });
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Doğrulama eklendi (+5 Puan kazandınız).')));
           }, child: const Text('Doğruluyorum')),
         ],
       ),
+    );
+  }
+
+  void _approveByAdmin(IssueItem item) {
+    setState(() {
+      item.adminApproved = true;
+      item.status = 'pending_community';
+      if (item.reporterId == _userId) _myPoints += 25;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Bildirim onaylandı ve yayına alındı (Bildirimciye +25 Puan eklendi).')),
     );
   }
 
@@ -322,7 +353,7 @@ class _MainScreenState extends State<MainScreen> {
             Row(children: [
               Expanded(child: OutlinedButton(onPressed: () { setState(() => _issues.removeWhere((x) => x.id == item.id)); Navigator.pop(ctx); }, child: const Text('Reddet', style: TextStyle(color: Colors.red)))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton(onPressed: () { setState(() { item.adminApproved = true; item.status = 'pending_community'; }); Navigator.pop(ctx); }, child: const Text('İzin Ver ve Yayınla'))),
+              Expanded(child: FilledButton(onPressed: () { Navigator.pop(ctx); _approveByAdmin(item); }, child: const Text('İzin Ver ve Yayınla'))),
             ])
           else if (_admin && item.adminApproved)
             Wrap(spacing: 8, children: [
@@ -340,7 +371,14 @@ class _MainScreenState extends State<MainScreen> {
   void _openCreate() async {
     final res = await showModalBottomSheet<IssueItem>(
       context: context, isScrollControlled: true,
-      builder: (_) => CreateSheet(userId: _userId, district: _district == 'Tüm İstanbul' ? 'Arnavutköy' : _district, gps: _gps, institutions: _institutions, onAddInst: _addInstDialog),
+      builder: (_) => CreateSheet(
+        userId: _userId,
+        alias: _currentAlias,
+        district: _district == 'Tüm İstanbul' ? 'Arnavutköy' : _district,
+        gps: _gps,
+        institutions: _institutions,
+        onAddInst: _addInstDialog,
+      ),
     );
     if (res == null) return;
     final dup = _issues.any((e) => e.reporterId == _userId && e.district == res.district && e.category == res.category && e.status != 'resolved');
@@ -349,7 +387,11 @@ class _MainScreenState extends State<MainScreen> {
       return;
     }
     setState(() => _issues.insert(0, res));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Mühürlendi (${res.seal}). Yönetici onayına gönderildi.')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Mühürlendi (${res.seal}). Yönetici onayından sonra ekrana yansıyacaktır.')),
+      );
+    }
   }
 
   @override
@@ -376,6 +418,13 @@ class _MainScreenState extends State<MainScreen> {
           ]),
         ),
         actions: [
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFF042F2E), borderRadius: BorderRadius.circular(12)),
+              child: Text('$_myPoints Puan', style: const TextStyle(fontSize: 11, color: Color(0xFFA7F3D0), fontWeight: FontWeight.bold)),
+            ),
+          ),
           IconButton(icon: Icon(_admin ? Icons.admin_panel_settings : Icons.shield_outlined), onPressed: _toggleAdmin),
           IconButton(icon: const Icon(Icons.my_location), onPressed: _detectGps),
         ],
@@ -393,123 +442,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildFeed(int pendingCount) {
-    final filters = ['Tümü', if (_admin) 'Yönetici Onayı', 'İlgisiz (7+ Gün)', 'İşlemde', 'Onay Bekleyen', 'Çözümlenen'];
-    if (!filters.contains(_filter)) _filter = 'Tümü';
-    final items = _visibleIssues;
-    return Column(children: [
-      Container(
-        width: double.infinity, color: _admin ? Colors.amber.shade100 : const Color(0xFFD1FAE5),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        child: Text(
-          _admin ? 'Yönetici Modu: Onay bekleyen $pendingCount bildirim var.' : 'Dijital Mühürlü ve KVKK Korumalı • Yüz, plaka ve isimler gizlenir.',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _admin ? Colors.brown.shade900 : kDeepForest),
-        ),
-      ),
-      SizedBox(
-        height: 48,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          itemCount: filters.length, separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final f = filters[i], sel = _filter == f;
-            return ChoiceChip(
-              label: Text(f, style: TextStyle(color: sel ? Colors.white : kDeepForest, fontWeight: FontWeight.w600)),
-              selected: sel, selectedColor: kDeepForest, backgroundColor: Colors.white, checkmarkColor: Colors.white,
-              onSelected: (_) => setState(() => _filter = f),
-            );
-          },
-        ),
-      ),
-      Expanded(
-        child: items.isEmpty
-            ? const Center(child: Text('Kayıt bulunmuyor.'))
-            : ListView.builder(padding: const EdgeInsets.fromLTRB(12, 4, 12, 80), itemCount: items.length, itemBuilder: (_, i) => _buildCard(items[i])),
-      ),
-    ]);
-  }
-
-  Widget _buildCard(IssueItem item) {
-    Color badge = const Color(0xFF334155);
-    String label = 'Doğrulama Bekliyor (${item.confirms}/3)';
-    if (!item.adminApproved) { badge = Colors.deepPurple.shade800; label = 'YÖNETİCİ ONAYI BEKLİYOR'; }
-    else if (item.status == 'open') { badge = const Color(0xFF991B1B); label = (item.pressNotified || item.daysWaiting >= 7) ? 'İLGİSİZ • ${item.daysWaiting} Gün • Basına İletildi' : 'Kuruma İletildi • ${item.daysWaiting} Gün'; }
-    else if (item.status == 'in_progress') { badge = const Color(0xFFB45309); label = 'İşlemde • Kurum İncelemesinde'; }
-    else if (item.status == 'resolved') { badge = kDeepForest; label = 'Çözümlendi'; }
-
-    final text = _admin ? item.description : sanitizeText(item.description);
-    final done = _confirmed.contains(item.id);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12), clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0x40064E3B))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: double.infinity, color: badge, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
-            Text(item.code, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-          ]),
-        ),
-        if (item.imagePath != null)
-          LayoutBuilder(builder: (_, c) {
-            final w = c.maxWidth;
-            return Stack(children: [
-              Image.file(File(item.imagePath!), height: 190, width: w, fit: BoxFit.cover),
-              if (!_admin) ...item.blurZones.map((pt) => Positioned(
-                left: (pt.dx * w - 36).clamp(0.0, w - 72), top: (pt.dy * 190 - 22).clamp(0.0, 146),
-                child: ClipRRect(borderRadius: BorderRadius.circular(8), child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: Container(width: 72, height: 44, color: Colors.black12))),
-              )),
-            ]);
-          }),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: Chip(backgroundColor: const Color(0xFFD1FAE5), label: Text(item.institution, style: const TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.bold)), visualDensity: VisualDensity.compact)),
-              const SizedBox(width: 6),
-              Text(item.category, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-              IconButton(icon: const Icon(Icons.more_vert, size: 20), onPressed: () => _openAudit(item)),
-            ]),
-            Text(text, style: const TextStyle(fontSize: 14)),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: () => _openAudit(item),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFA7F3D0))),
-                child: Row(children: [
-                  const Icon(Icons.verified_user, size: 14, color: kDeepForest),
-                  const SizedBox(width: 4),
-                  Expanded(child: Text('${item.seal} • ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.w600))),
-                  const Text('Denetim', style: TextStyle(fontSize: 11, color: kDeepForest, decoration: TextDecoration.underline)),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (_admin && !item.adminApproved)
-              Row(children: [
-                Expanded(child: OutlinedButton(onPressed: () => setState(() => _issues.removeWhere((x) => x.id == item.id)), child: const Text('Reddet', style: TextStyle(color: Colors.red)))),
-                const SizedBox(width: 8),
-                Expanded(child: FilledButton(onPressed: () => setState(() { item.adminApproved = true; item.status = 'pending_community'; }), child: const Text('İzin Ver ve Yayınla'))),
-              ])
-            else
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('${item.alias} • ${item.district}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
-                FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
-                  onPressed: () => _confirmIssue(item),
-                  icon: Icon(done ? Icons.verified : Icons.verified_outlined, size: 16),
-                  label: Text(done ? 'Teyit Edildi (${item.confirms})' : 'Doğrula (${item.confirms})'),
-                ),
-              ]),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  Widget _buildInstitutions() {
+  Widget _buildFeed(inWidget _buildInstitutions() {
     final list = _institutions;
     return Column(children: [
       Padding(
@@ -534,24 +467,81 @@ class _MainScreenState extends State<MainScreen> {
     ]);
   }
 
-  Widget _buildAccount(int pendingCount) {
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      Container(
-        padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(10)),
-        child: const Text('Resmi Kurum Bilgilendirmesi: Halkın Sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.', style: TextStyle(fontSize: 12, color: kDeepForest, fontWeight: FontWeight.w600)),
+  Widget _accountOptionTile(AccountMode mode, String title, String sub, IconData icon) {
+    final sel = _accountMode == mode;
+    return Card(
+      color: sel ? const Color(0xFFD1FAE5) : Colors.white,
+      child: ListTile(
+        leading: Icon(icon, color: kDeepForest),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest)),
+        subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
+        trailing: Icon(sel ? Icons.radio_button_checked : Icons.radio_button_off, color: kDeepForest),
+        onTap: () => setState(() => _accountMode = mode),
       ),
-      SwitchListTile(title: Text(_admin ? 'Yönetici Modu Açık' : 'Yönetici Moduna Geç'), subtitle: Text('Onay bekleyen $pendingCount bildirim (Test Şifresi: 1234)'), value: _admin, onChanged: (_) => _toggleAdmin()),
-      const ListTile(leading: Icon(Icons.blur_on, color: kDeepForest), title: Text('KVKK Gizlilik ve 7 İş Günü Kuralı'), subtitle: Text('Yüz, plaka ve isimler gizlenir; 3 vatandaş onaylı sorun 7 iş günü yanıtsız kalırsa basına iletilir.')),
+    );
+  }
+
+  Widget _buildAccount(int pendingCount) {
+    final leaders = [
+      {'name': 'Gizli Bildirimci #7712', 'pts': 145},
+      {'name': 'Kayıtlı Üye #2094', 'pts': 110},
+      {'name': _currentAlias, 'pts': _myPoints},
+      {'name': 'Kayıtsız Misafir #9104', 'pts': 65},
+    ]..sort((a, b) => (b['pts'] as int).compareTo(a['pts'] as int));
+
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Card(
+        color: kDeepForest,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_currentAlias, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+              Text(rankTitle(_myPoints), style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
+            ]),
+            Chip(backgroundColor: const Color(0xFFD1FAE5), label: Text('$_myPoints Puan', style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest))),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Text('Hesap Türü Seçimi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kDeepForest)),
+      _accountOptionTile(AccountMode.registered, 'Kayıtlı Hesap', 'Ad ve e-posta ile doğrulanmış profil; puanlarınız kalıcı birikir.', Icons.how_to_reg),
+      if (_accountMode == AccountMode.registered)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Column(children: [
+            TextField(onChanged: (v) => setState(() => _regName = v), decoration: const InputDecoration(labelText: 'Ad Soyad (Kamu ekranında KVKK korumalı)', border: OutlineInputBorder(), isDense: true)),
+            const SizedBox(height: 6),
+            TextField(onChanged: (v) => _regEmail = v, decoration: const InputDecoration(labelText: 'E-posta Adresi', border: OutlineInputBorder(), isDense: true)),
+          ]),
+        ),
+      _accountOptionTile(AccountMode.unregistered, 'Kayıtsız Hesap', 'Üyelik oluşturmadan misafir koduyla hızlı bildirim yapın.', Icons.person_outline),
+      _accountOptionTile(AccountMode.hidden, 'Gizli Hesap', 'Tam gizlilik; kimlik bilgileriniz hiçbir aşamada tutulmaz.', Icons.visibility_off),
+      const SizedBox(height: 10),
+      const Text('En Aktif Vatandaş Denetçileri (Puan Sıralaması)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kDeepForest)),
+      ...leaders.map((u) => ListTile(
+        dense: true,
+        leading: const Icon(Icons.emoji_events, color: kDeepForest),
+        title: Text(u['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(rankTitle(u['pts'] as int), style: const TextStyle(fontSize: 11)),
+        trailing: Text('${u['pts']} Puan', style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest)),
+      )),
+      const Divider(),
+      SwitchListTile(title: Text(_admin ? 'Yönetici Modu Açık' : 'Yönetici Moduna Geç'), subtitle: Text('Onay bekleyen $pendingCount bildirim (Şifre: 1234)'), value: _admin, onChanged: (_) => _toggleAdmin()),
+      Container(
+        padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(10)),
+        child: const Text('Resmi Kurum Bilgilendirmesi: Halkın Sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.', style: TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.w600)),
+      ),
     ]);
   }
 }
 
 class CreateSheet extends StatefulWidget {
-  final String userId, district;
+  final String userId, alias, district;
   final LatLng gps;
   final List<InstItem> institutions;
   final VoidCallback onAddInst;
-  const CreateSheet({super.key, required this.userId, required this.district, required this.gps, required this.institutions, required this.onAddInst});
+  const CreateSheet({super.key, required this.userId, required this.alias, required this.district, required this.gps, required this.institutions, required this.onAddInst});
   @override
   State<CreateSheet> createState() => _CreateSheetState();
 }
@@ -563,7 +553,6 @@ class _CreateSheetState extends State<CreateSheet> {
   late String _district;
   LatLng? _latLng;
   String _cat = 'Altyapı';
-  bool _anon = true;
 
   @override
   void initState() { super.initState(); _district = widget.district; _latLng = widget.gps; }
@@ -587,7 +576,7 @@ class _CreateSheetState extends State<CreateSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Yeni Sorun Belgele', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDeepForest)),
+        Text('Yeni Sorun Belgele (${widget.alias})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: OutlinedButton.icon(onPressed: () async {
@@ -629,14 +618,14 @@ class _CreateSheetState extends State<CreateSheet> {
         ]),
         const SizedBox(height: 8),
         TextField(controller: _desc, maxLines: 3, decoration: const InputDecoration(labelText: 'Sorunu açıklayın', border: OutlineInputBorder())),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Gizli Bildirimci Modu'), value: _anon, onChanged: (v) => setState(() => _anon = v)),
+        const SizedBox(height: 10),
         FilledButton(onPressed: () {
           if (_desc.text.trim().length < 5) return;
           final now = DateTime.now(), code = 'HS-34-${now.millisecond + 10000}';
           Navigator.pop(context, IssueItem(
             id: now.millisecondsSinceEpoch.toString(), code: code, seal: makeSeal('$code|$_district|${now.toIso8601String()}'),
             reporterId: widget.userId, district: _district, category: _cat, institution: activeInst,
-            description: _desc.text.trim(), alias: _anon ? 'Gizli Bildirimci' : 'Vatandaş', createdAt: now,
+            description: _desc.text.trim(), alias: widget.alias, createdAt: now,
             daysWaiting: 0, status: 'pending_admin', adminApproved: false, confirms: 0,
             imagePath: _photo, blurZones: List.of(_blurs), lat: _latLng?.latitude, lng: _latLng?.longitude,
           ));
