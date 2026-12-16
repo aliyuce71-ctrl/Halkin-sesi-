@@ -443,6 +443,191 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildFeed(inWidget _buildInstitutions() {
+      Widget _buildFeed(int pendingCount) {
+    final filters = ['Tümü', if (_admin) 'Yönetici Onayı', 'İlgisiz (7+ Gün)', 'İşlemde', 'Onay Bekleyen', 'Çözümlenen'];
+    if (!filters.contains(_filter)) _filter = 'Tümü';
+    final items = _visibleIssues;
+    return Column(children: [
+      Container(
+        width: double.infinity,
+        color: const Color(0xFFD1FAE5),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        child: const Text(
+          'Bağımsızlık, şeffaflık ve doğruluk temel ilkemizdir.',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kDeepForest),
+        ),
+      ),
+      if (_admin)
+        Container(
+          width: double.infinity,
+          color: Colors.amber.shade100,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Text(
+            'Yönetici Modu: Onay bekleyen $pendingCount bildirim bulunuyor.',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.brown.shade900),
+          ),
+        ),
+      SizedBox(
+        height: 48,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          itemCount: filters.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final f = filters[i];
+            final sel = _filter == f;
+            return ChoiceChip(
+              label: Text(f, style: TextStyle(color: sel ? Colors.white : kDeepForest, fontWeight: FontWeight.w600)),
+              selected: sel,
+              selectedColor: kDeepForest,
+              backgroundColor: Colors.white,
+              checkmarkColor: Colors.white,
+              onSelected: (_) => setState(() => _filter = f),
+            );
+          },
+        ),
+      ),
+      Expanded(
+        child: items.isEmpty
+            ? const Center(child: Text('Kayıt bulunmuyor.'))
+            : ListView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 80),
+                itemCount: items.length,
+                itemBuilder: (_, i) => _buildCard(items[i]),
+              ),
+      ),
+    ]);
+  }
+
+  Widget _buildCard(IssueItem item) {
+    Color badge = const Color(0xFF334155);
+    String label = 'Doğrulama Bekliyor (${item.confirms}/3)';
+    if (!item.adminApproved) {
+      badge = Colors.deepPurple.shade800;
+      label = 'YÖNETİCİ ONAYI BEKLİYOR';
+    } else if (item.status == 'open') {
+      badge = const Color(0xFF991B1B);
+      label = (item.pressNotified || item.daysWaiting >= 7)
+          ? 'İLGİSİZ • ${item.daysWaiting} Gün • Basına İletildi'
+          : 'Kuruma İletildi • ${item.daysWaiting} Gün';
+    } else if (item.status == 'in_progress') {
+      badge = const Color(0xFFB45309);
+      label = 'İşlemde • Kurum İncelemesinde';
+    } else if (item.status == 'resolved') {
+      badge = kDeepForest;
+      label = 'Çözümlendi';
+    }
+
+    final text = _admin ? item.description : sanitizeText(item.description);
+    final done = _confirmed.contains(item.id);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0x40064E3B)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: double.infinity,
+          color: badge,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
+            Text(item.code, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          ]),
+        ),
+        if (item.imagePath != null)
+          LayoutBuilder(builder: (_, c) {
+            final w = c.maxWidth;
+            return Stack(children: [
+              Image.file(File(item.imagePath!), height: 190, width: w, fit: BoxFit.cover),
+              if (!_admin)
+                ...item.blurZones.map(
+                  (pt) => Positioned(
+                    left: (pt.dx * w - 36).clamp(0.0, w - 72),
+                    top: (pt.dy * 190 - 22).clamp(0.0, 146),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                        child: Container(width: 72, height: 44, color: Colors.black12),
+                      ),
+                    ),
+                  ),
+                ),
+            ]);
+          }),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(
+                child: Chip(
+                  backgroundColor: const Color(0xFFD1FAE5),
+                  label: Text(item.institution, style: const TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.bold)),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(item.category, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+              IconButton(icon: const Icon(Icons.more_vert, size: 20), onPressed: () => _openAudit(item)),
+            ]),
+            Text(text, style: const TextStyle(fontSize: 14)),
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => _openAudit(item),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.verified_user, size: 14, color: kDeepForest),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text('${item.seal} • ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.w600))),
+                  const Text('Denetim', style: TextStyle(fontSize: 11, color: kDeepForest, decoration: TextDecoration.underline)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_admin && !item.adminApproved)
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => setState(() => _issues.removeWhere((x) => x.id == item.id)),
+                    child: const Text('Reddet', style: TextStyle(color: Colors.red)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _approveByAdmin(item),
+                    child: const Text('İzin Ver ve Yayınla'),
+                  ),
+                ),
+              ])
+            else
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Expanded(child: Text('${item.alias} • ${item.district}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700), overflow: TextOverflow.ellipsis)),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
+                  onPressed: () => _confirmIssue(item),
+                  icon: Icon(done ? Icons.verified : Icons.verified_outlined, size: 16),
+                  label: Text(done ? 'Teyit Edildi (${item.confirms})' : 'Doğrula (${item.confirms})'),
+                ),
+              ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildInstitutions() {
     final list = _institutions;
     return Column(children: [
       Padding(
@@ -452,90 +637,29 @@ class _MainScreenState extends State<MainScreen> {
           FilledButton.icon(onPressed: _addInstDialog, icon: const Icon(Icons.add_business, size: 18), label: const Text('Yetkili Kurum Ekle')),
         ]),
       ),
-      Expanded(child: ListView.builder(
-        padding: const EdgeInsets.all(12), itemCount: list.length,
-        itemBuilder: (_, i) {
-          final inst = list[i];
-          return Card(child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0xFFD1FAE5), child: Icon(Icons.account_balance, color: kDeepForest)),
-            title: Text(inst.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('${inst.area} • Ort: ${inst.avg}'),
-            trailing: Chip(backgroundColor: const Color(0xFFD1FAE5), label: Text(inst.rate, style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest))),
-          ));
-        },
-      )),
-    ]);
-  }
-
-  Widget _accountOptionTile(AccountMode mode, String title, String sub, IconData icon) {
-    final sel = _accountMode == mode;
-    return Card(
-      color: sel ? const Color(0xFFD1FAE5) : Colors.white,
-      child: ListTile(
-        leading: Icon(icon, color: kDeepForest),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest)),
-        subtitle: Text(sub, style: const TextStyle(fontSize: 12)),
-        trailing: Icon(sel ? Icons.radio_button_checked : Icons.radio_button_off, color: kDeepForest),
-        onTap: () => setState(() => _accountMode = mode),
-      ),
-    );
-  }
-
-  Widget _buildAccount(int pendingCount) {
-    final leaders = [
-      {'name': 'Gizli Bildirimci #7712', 'pts': 145},
-      {'name': 'Kayıtlı Üye #2094', 'pts': 110},
-      {'name': _currentAlias, 'pts': _myPoints},
-      {'name': 'Kayıtsız Misafir #9104', 'pts': 65},
-    ]..sort((a, b) => (b['pts'] as int).compareTo(a['pts'] as int));
-
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      Card(
-        color: kDeepForest,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_currentAlias, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-              Text(rankTitle(_myPoints), style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12)),
-            ]),
-            Chip(backgroundColor: const Color(0xFFD1FAE5), label: Text('$_myPoints Puan', style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest))),
-          ]),
+      Expanded(
+        child: ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: list.length,
+          itemBuilder: (_, i) {
+            final inst = list[i];
+            return Card(
+              child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0xFFD1FAE5), child: Icon(Icons.account_balance, color: kDeepForest)),
+                title: Text(inst.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text('${inst.area} • Ort: ${inst.avg}'),
+                trailing: Chip(
+                  backgroundColor: const Color(0xFFD1FAE5),
+                  label: Text(inst.rate, style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest)),
+                ),
+              ),
+            );
+          },
         ),
-      ),
-      const SizedBox(height: 8),
-      const Text('Hesap Türü Seçimi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kDeepForest)),
-      _accountOptionTile(AccountMode.registered, 'Kayıtlı Hesap', 'Ad ve e-posta ile doğrulanmış profil; puanlarınız kalıcı birikir.', Icons.how_to_reg),
-      if (_accountMode == AccountMode.registered)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Column(children: [
-            TextField(onChanged: (v) => setState(() => _regName = v), decoration: const InputDecoration(labelText: 'Ad Soyad (Kamu ekranında KVKK korumalı)', border: OutlineInputBorder(), isDense: true)),
-            const SizedBox(height: 6),
-            TextField(onChanged: (v) => _regEmail = v, decoration: const InputDecoration(labelText: 'E-posta Adresi', border: OutlineInputBorder(), isDense: true)),
-          ]),
-        ),
-      _accountOptionTile(AccountMode.unregistered, 'Kayıtsız Hesap', 'Üyelik oluşturmadan misafir koduyla hızlı bildirim yapın.', Icons.person_outline),
-      _accountOptionTile(AccountMode.hidden, 'Gizli Hesap', 'Tam gizlilik; kimlik bilgileriniz hiçbir aşamada tutulmaz.', Icons.visibility_off),
-      const SizedBox(height: 10),
-      const Text('En Aktif Vatandaş Denetçileri (Puan Sıralaması)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kDeepForest)),
-      ...leaders.map((u) => ListTile(
-        dense: true,
-        leading: const Icon(Icons.emoji_events, color: kDeepForest),
-        title: Text(u['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(rankTitle(u['pts'] as int), style: const TextStyle(fontSize: 11)),
-        trailing: Text('${u['pts']} Puan', style: const TextStyle(fontWeight: FontWeight.bold, color: kDeepForest)),
-      )),
-      const Divider(),
-      SwitchListTile(title: Text(_admin ? 'Yönetici Modu Açık' : 'Yönetici Moduna Geç'), subtitle: Text('Onay bekleyen $pendingCount bildirim (Şifre: 1234)'), value: _admin, onChanged: (_) => _toggleAdmin()),
-      Container(
-        padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(10)),
-        child: const Text('Resmi Kurum Bilgilendirmesi: Halkın Sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.', style: TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.w600)),
       ),
     ]);
   }
-}
-
+    
 class CreateSheet extends StatefulWidget {
   final String userId, alias, district;
   final LatLng gps;
