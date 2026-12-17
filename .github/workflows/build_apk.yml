@@ -2,12 +2,12 @@ name: Halkin Sesi Android APK Uret
 
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build_apk:
     runs-on: ubuntu-latest
+
     steps:
       - name: Kodlari Cek
         uses: actions/checkout@v4
@@ -15,15 +15,15 @@ jobs:
       - name: Java 17 Kur
         uses: actions/setup-java@v5
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
       - name: Flutter Kur
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
+          cache: true
 
-      - name: Temiz Klasorde Proje Olustur ve Derle
       - name: Gradle Onbellegi
         uses: actions/cache@v4
         with:
@@ -34,56 +34,24 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
-      - name: Maven Central Yansisi (429 Korumasi)
+      - name: Maven Central Yansisi
         run: |
           mkdir -p ~/.gradle/init.d
-          cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
-          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+          printf 'gradle.beforeSettings{s->s.pluginManagement.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};try{s.dependencyResolutionManagement.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"}}catch(e){}}\ngradle.beforeProject{p->try{p.buildscript.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"}}catch(e){};try{p.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"}}catch(e){}}\n' > ~/.gradle/init.d/mirror.gradle
 
-          def mirrorUrl = new URI("https://maven-central.storage-download.googleapis.com/maven2/")
-          def addMirror = { repos ->
-              repos.maven { MavenArtifactRepository r ->
-                  r.name = "GoogleMavenCentralMirror"
-                  r.url = mirrorUrl
-              }
-          }
-
-          gradle.beforeSettings { settings ->
-              addMirror(settings.pluginManagement.repositories)
-              try {
-                  addMirror(settings.dependencyResolutionManagement.repositories)
-              } catch (Exception ignored) {}
-          }
-
-          gradle.beforeProject { proj ->
-              try {
-                  addMirror(proj.buildscript.repositories)
-              } catch (Exception ignored) {}
-              try {
-                  addMirror(proj.repositories)
-              } catch (Exception ignored) {}
-          }
-          EOF  
+      - name: Temiz Klasorde Proje Olustur ve Derle
         run: |
-          mkdir -p /tmp/halkin_sesi_build
-          cp lib/main.dart /tmp/main.dart
+          rm -rf /tmp/halkin_sesi_build
+          flutter create --org org.halkinsesi --project-name halkin_sesi /tmp/halkin_sesi_build
+          cp lib/main.dart /tmp/halkin_sesi_build/lib/main.dart
           cd /tmp/halkin_sesi_build
-          flutter create --org org.halkinsesi --project-name halkin_sesi .
-          cp /tmp/main.dart lib/main.dart
-           flutter pub add image_picker geolocator flutter_map latlong2
-          
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
-          if [ -f android/app/build.gradle.kts ]; then
-            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
-          elif [ -f android/app/build.gradle ]; then
-            printf '\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
-          fi
-          flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/app-release.apk"
+          flutter pub add image_picker geolocator flutter_map latlong2
+          python3 -c 'import pathlib; p=pathlib.Path("android/app/src/main/AndroidManifest.xml"); t=p.read_text(); a="<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.CAMERA\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <application"; p.write_text(t.replace("<application",a,1) if "android.permission.CAMERA" not in t else t)'
+          python3 -c 'import pathlib; [p.write_text(p.read_text().replace("android {","android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n",1)) for p in [pathlib.Path("android/app/build.gradle.kts"),pathlib.Path("android/app/build.gradle")] if p.exists() and "checkReleaseBuilds" not in p.read_text()]'
+          flutter build apk --release || (sleep 15 && flutter build apk --release)
 
       - name: APK Dosyasini Indirmeye Hazirla
         uses: actions/upload-artifact@v4
         with:
           name: halkin-sesi-apk
-          path: app-release.apk
-          
+          path: /tmp/halkin_sesi_build/build/app/outputs/flutter-apk/app-release.apk
