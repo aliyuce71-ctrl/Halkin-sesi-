@@ -6,34 +6,45 @@
 <title>Halkın Sesi • İstanbul Sivil Denetim Portalı</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--g:#064E3B;--bg:#ECFDF5;--mint:#D1FAE5;--red:#DC2626;--ora:#EA580C;--grn:#16A34A;--gry:#475569}
+:root{--g:#064E3B;--bg:#ECFDF5;--mint:#D1FAE5;--red:#DC2626;--ora:#EA580C;--grn:#16A34A;--gry:#475569;--pur:#6B21A8}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#0f172a}
 header{background:var(--g);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:999;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .hrow{max-width:960px;margin:auto;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .brand{font-weight:800;font-size:18px}.sub{font-size:11px;color:#A7F3D0}
-select,input,textarea{padding:7px 9px;border:1px solid #94a3b8;border-radius:8px;font:inherit;background:#fff}
+select,input[type=text],textarea{padding:7px 9px;border:1px solid #94a3b8;border-radius:8px;font:inherit;background:#fff}
 .banner{background:var(--mint);color:var(--g);font-weight:700;font-size:12px;text-align:center;padding:7px 10px}
 nav{max-width:960px;margin:8px auto 0;padding:0 10px;display:flex;gap:6px;overflow-x:auto}
 nav button{border:1px solid var(--g);background:#fff;color:var(--g);padding:7px 12px;border-radius:18px;font-weight:700;cursor:pointer;white-space:nowrap}
 nav button.act{background:var(--g);color:#fff}
 main{max-width:960px;margin:8px auto 30px;padding:0 10px}.hide{display:none!important}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.chip{border:1px solid #a7f3d0;background:#fff;color:var(--g);border-radius:16px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.chip{border:1px solid #a7f3d0;background:#fff;color:var(--g);border-radius:16px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none}
 .chip.act{background:var(--g);color:#fff;border-color:var(--g)}
 .card{background:#fff;border:1px solid #a7f3d0;border-radius:12px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .bar{color:#fff;font-size:12px;font-weight:700;padding:6px 10px;display:flex;justify-content:space-between;gap:8px}
-.body{padding:10px}.meta{font-size:12px;color:#475569;margin-top:6px}
+.body{padding:12px}.meta{font-size:12px;color:#475569;margin-top:6px}
 .seal{background:#F0FDF4;border:1px solid #A7F3D0;border-radius:6px;padding:5px 8px;font-size:11px;color:var(--g);font-weight:600;margin-top:7px}
 .pill{display:inline-block;background:var(--mint);color:var(--g);border-radius:12px;padding:2px 8px;font-size:11px;font-weight:700}
-.btn{background:var(--g);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:13px}
+.pill.ev{background:#DCFCE7;border:1px solid #86EFAC;color:#14532D}
+.btn{background:var(--g);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.alt{background:#fff;color:var(--g);border:1px solid var(--g)}
 #map{height:430px;border-radius:12px;border:2px solid var(--g)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--g)}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:middle}
-.field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}label{font-size:12px;font-weight:700;color:var(--g)}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:9px}label{font-size:12px;font-weight:700;color:var(--g)}
 pre{background:#0f172a;color:#a7f3d0;padding:10px;border-radius:8px;overflow-x:auto;font-size:11px}
 .imgbox{background:#F0FDF4;border-bottom:1px solid #A7F3D0;text-align:center;padding:16px 8px;font-size:12px;color:var(--g);font-weight:600}
 .imgbox img{max-height:220px;max-width:100%;border-radius:8px}
+.notice{background:#FEF3C7;border:1px solid #F59E0B;color:#78350F;border-radius:8px;padding:9px 10px;font-size:12px;font-weight:600;margin-bottom:10px}
+.encourage{background:#ECFDF5;border:1px solid #34D399;color:#064E3B;border-radius:8px;padding:10px;font-size:12px;margin-bottom:10px}
+.encourage .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.rules{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:10px 12px;font-size:12px;color:#1E293B;margin:10px 0}
+.rules ul{margin:6px 0 0;padding-left:18px;line-height:1.45}
+.checkrow{display:flex;gap:8px;align-items:flex-start;background:#F0FDF4;border:1.5px solid var(--g);border-radius:8px;padding:10px;margin:10px 0;font-size:12px;font-weight:600;color:#064E3B;cursor:pointer}
+.checkrow input{margin-top:2px;transform:scale(1.15);accent-color:var(--g)}
+.warn{color:#B45309;font-weight:600;font-size:11px;margin-top:4px}
+.ok{color:#15803D;font-weight:700;font-size:11px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -41,7 +52,7 @@ pre{background:#0f172a;color:#a7f3d0;padding:10px;border-radius:8px;overflow-x:a
   <div><div class="brand">Halkın Sesi</div><div class="sub">İstanbul Sivil Denetim Web Portalı • Uygulama ile Entegre</div></div>
   <select id="distSel" aria-label="İlçe Seç"></select>
 </div></header>
-<div class="banner">Bağımsızlık, şeffaflık ve doğruluk temel ilkemizdir. Yüz, plaka, telefon ve isimler KVKK kapsamında gizlenir.</div>
+<div class="banner">Bağımsızlık, şeffaflık ve doğruluk temel ilkemizdir. Bildirimler yönetici kontrolünden sonra yayınlanır; yüz, plaka, telefon ve isimler KVKK kapsamında gizlenir.</div>
 <nav>
   <button data-t="feed" class="act">Akış</button>
   <button data-t="map">Harita</button>
@@ -59,7 +70,7 @@ pre{background:#0f172a;color:#a7f3d0;padding:10px;border-radius:8px;overflow-x:a
       <span><i class="dot" style="background:var(--red)"></i>İlgisiz</span>
       <span><i class="dot" style="background:var(--ora)"></i>İşlemde</span>
       <span><i class="dot" style="background:var(--grn)"></i>Çözümlendi</span>
-      <span><i class="dot" style="background:var(--gry)"></i>Teyit Bekleyen</span>
+      <span><i class="dot" style="background:var(--gry)"></i>Onay Bekleyen</span>
     </div>
     <div id="map"></div>
   </section>
@@ -69,26 +80,55 @@ pre{background:#0f172a;color:#a7f3d0;padding:10px;border-radius:8px;overflow-x:a
   </section>
   <section id="tab-send" class="hide">
     <div class="card"><div class="body">
-      <strong>Yeni Bildirim Taslağı Oluştur (Mühürlü JSON)</strong>
-      <div class="meta" style="margin-bottom:8px">Bu sayfa statik barındırıldığından oluşturduğunuz kayıt mühürlü JSON olarak hazırlanır; yönetici onayından sonra <code>bildirimler.json</code> dosyasına eklenerek sitede ve uygulamada yayınlanır.</div>
-      <div class="field"><label>İlçe</label><select id="fDist"></select></div>
-      <div class="field"><label>Kategori</label><select id="fCat"><option>Altyapı</option><option>Aydınlatma</option><option>Su / Kanalizasyon</option><option>Doğalgaz</option><option>Toplu Ulaşım</option><option>Çevre / Çöp</option></select></div>
-      <div class="field"><label>Hesap Türü</label><select id="fMode"><option value="Kayıtlı Kullanıcı">1. Kayıtlı Kullanıcı (Yeşil)</option><option value="Kayıtsız Kullanıcı">2. Kayıtsız Kullanıcı (Turuncu)</option><option value="Gizli Kullanıcı" selected>3. Gizli Kullanıcı (Kırmızı)</option></select></div>
-      <div class="field"><label>Açıklama (isim ve plakalar otomatik gizlenir)</label><textarea id="fDesc" rows="3"></textarea></div>
-      <button class="btn" id="genBtn">Mühürle ve Taslak Oluştur</button>
-      <div id="draftWrap" class="hide" style="margin-top:10px"><pre id="draftJson"></pre><button class="btn alt" id="copyDraft">JSON Kopyala</button></div>
+      <strong>Yeni Bildirim Oluştur (Yönetici Kontrolü Sonrası Yayın)</strong>
+      <div class="notice" style="margin-top:8px">Gönderdiğiniz bildirimler doğrudan yayınlanmaz. Önce KVKK gizlilik ve doğruluk yönünden <strong>yönetici kontrolünden</strong> geçer, onaylandığında sitede ve uygulamada yayına alınır.</div>
+      <div class="encourage">
+        <strong>Anlık Kamera ve GPS Konum Eşleşmesi Önerilir (+10 Ek Kanıt Puanı)</strong>
+        <div style="margin-top:4px;line-height:1.4">En güçlü kanıt için bildiriminizi <strong>Halkın Sesi mobil uygulaması</strong> içindeki kamerayla anlık olarak çekip canlı GPS konumunuzla eşleştirerek gönderin. Anlık çekim ve GPS eşleşmesi olan kayıtlar eski/yanıltıcı fotoğraf riskini azaltır ve yönetici kontrolünde öncelikli incelenir.</div>
+        <div class="row">
+          <button type="button" class="btn alt" id="gpsBtn">Canlı GPS Konumumu Eşleştir</button>
+          <label class="chip" style="cursor:pointer;padding:7px 10px">Kamerayla Çek (Web)<input id="camInput" type="file" accept="image/*" capture="environment" style="display:none"></label>
+        </div>
+        <div id="gpsStatus" class="meta">GPS konumu henüz eşleştirilmedi.</div>
+        <div id="camStatus" class="meta">Henüz görsel seçilmedi. Tarayıcı seçimi yerine uygulama içi anlık kamera önerilir.</div>
+      </div>
+      <div class="field"><label for="fDist">İlçe</label><select id="fDist"></select></div>
+      <div class="field"><label for="fCat">Kategori</label><select id="fCat"><option>Altyapı</option><option>Aydınlatma</option><option>Su / Kanalizasyon</option><option>Doğalgaz</option><option>Toplu Ulaşım</option><option>Çevre / Çöp</option></select></div>
+      <div class="field"><label for="fMode">Hesap Türü</label><select id="fMode"><option value="Kayıtlı Kullanıcı">1. Kayıtlı Kullanıcı (Yeşil)</option><option value="Kayıtsız Kullanıcı">2. Kayıtsız Kullanıcı (Turuncu)</option><option value="Gizli Kullanıcı" selected>3. Gizli Kullanıcı (Kırmızı)</option></select></div>
+      <div class="field"><label for="fDesc">Açıklama (isim, telefon ve plakalar kamu görünümünde otomatik gizlenir)</label><textarea id="fDesc" rows="3" placeholder="Sorunun yerini ve güncel durumunu kısa, nesnel ifadelerle yazın..."></textarea></div>
+      <div class="rules">
+        <strong>Topluluk Kuralları</strong>
+        <ul>
+          <li><strong>Doğruluk ve Güncellik:</strong> Yalnızca bizzat gözlemlediğiniz gerçek ve güncel kamusal sorunları bildirin; asılsız, kurgulanmış veya eski görüntüler paylaşmayın.</li>
+          <li><strong>Kişisel Veri ve KVKK:</strong> Kişileri hedef göstermeyin. Yüz, araç plakası, telefon numarası ve T.C. kimlik numarası gibi kişisel veriler gizlenir; yönetici onayı olmadan yayınlanmaz.</li>
+          <li><strong>Saygılı ve Hukuka Uygun Dil:</strong> Hakaret, iftira, tehdit, nefret söylemi ve ticari reklam içeren metinler reddedilir.</li>
+          <li><strong>Tekrar Engeli:</strong> Aynı sorun için aynı kişi tarafından mükerrer kayıt açılmamalıdır.</li>
+          <li><strong>Acil Durumlar:</strong> Doğalgaz kaçağı, elektrik tehlikesi veya can güvenliği riski varsa önce <strong>112 / 186 / 187</strong> acil hatlarını arayın.</li>
+        </ul>
+      </div>
+      <label class="checkrow" for="legalChk">
+        <input type="checkbox" id="legalChk">
+        <span>Topluluk Kurallarını okudum. Paylaştığım içeriğin doğruluğundan ve doğabilecek hukuki sorumluluktan bildirimi yapan olarak bizzat sorumlu olduğumu, bildirimin yönetici kontrolü sonrasında yayınlanacağını kabul ediyorum.</span>
+      </label>
+      <button class="btn" id="genBtn" disabled>Mühürle ve Yönetici Kontrolü Taslağı Oluştur</button>
+      <div class="meta" id="legalHint">Devam etmek için yukarıdaki doğruluk ve hukuki sorumluluk onay kutusunu işaretleyin.</div>
+      <div id="draftWrap" class="hide" style="margin-top:10px">
+        <div class="notice">Bu kayıt henüz yayında değildir (<code>adminApproved: false</code>). Yönetici kontrolünden geçip <code>adminApproved: true</code> olarak <code>bildirimler.json</code> dosyasına eklendiğinde sitede ve uygulamada yayınlanır.</div>
+        <pre id="draftJson"></pre>
+        <button class="btn alt" id="copyDraft">JSON Kopyala</button>
+      </div>
     </div></div>
   </section>
   <section id="tab-kvkk" class="hide">
     <div id="gizlilik" class="card"><div class="body">
       <strong>Resmi Kurum Bilgilendirmesi ve KVKK Gizlilik Politikası</strong>
       <p class="meta">Halkın Sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez. Bağımsız sivil denetim platformudur.</p>
-      <p class="meta">Kamera, konum (GPS) ve isteğe bağlı kayıt bilgileri yalnızca sivil denetim bildirimi oluşturmak için işlenir. Açık metinlerde T.C. kimlik numarası, telefon, araç plakası ve özel isimler kamu görünümünde otomatik maskelenir; fotoğraflardaki yüz/plaka bölgeleri bulanıklaştırılarak yönetici onayının ardından yayınlanır.</p>
+      <p class="meta">Kamera, konum (GPS) ve isteğe bağlı kayıt bilgileri yalnızca sivil denetim bildirimi oluşturmak için işlenir. Açık metinlerde T.C. kimlik numarası, telefon, araç plakası ve özel isimler kamu görünümünde otomatik maskelenir; fotoğraflardaki yüz/plaka bölgeleri bulanıklaştırılarak yönetici kontrolünün ardından yayınlanır.</p>
     </div></div>
     <div id="hesap-sil" class="card"><div class="body">
       <strong>Hesap ve Veri Silme Talebi</strong>
       <p class="meta">Kayıtlı hesabınızın ve ilişkili verilerin kalıcı olarak silinmesi için uygulama içindeki <em>Hesap</em> bölümünü kullanabilir veya kayıtlı e-posta/rumuz bilginizle platform yöneticisine silme talebinizi iletebilirsiniz.</p>
-      <div class="meta">API / Uygulama Entegrasyon Dosyaları: <a href="./bildirimler.json">bildirimler.json</a> • <a href="./kurum_mailleri.json">kurum_mailleri.json</a></div>
+      <div class="meta">Uygulama Entegrasyon Dosyaları: <a href="./bildirimler.json">bildirimler.json</a> • <a href="./kurum_mailleri.json">kurum_mailleri.json</a></div>
     </div></div>
   </section>
 </main>
@@ -98,35 +138,38 @@ const DISTS=['Tüm İstanbul','Adalar','Arnavutköy','Ataşehir','Avcılar','Ba�
 const ANAT=new Set(['Adalar','Ataşehir','Beykoz','Çekmeköy','Kadıköy','Kartal','Maltepe','Pendik','Sancaktepe','Sultanbeyli','Şile','Tuzla','Ümraniye','Üsküdar']);
 const SAFE=new Set(['İstanbul','Belediyesi','Büyükşehir','Müdürlüğü','Mahallesi','Caddesi','Sokağı','Bulvarı','Meydanı','Parkı','Okulu','Hastanesi','Türk','Telekom']);
 let issues=[],contacts={},dist='Tüm İstanbul',flt='Tümü',focusCode='',focusInst='',mapObj,layerGrp;
+let webGps=null,webCam=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const elec=d=>d==='Tüm İstanbul'?'BEDAŞ / AYEDAŞ':(ANAT.has(d)?'AYEDAŞ':'BEDAŞ');
 function seal(raw){let h=0x811c9dc5;for(const b of new TextEncoder().encode('HS_TRUST::'+raw))h=Math.imul(h^b,0x01000193)>>>0;return'HS-SEAL-'+h.toString(16).toUpperCase().padStart(8,'0');}
 function san(s){let o=String(s||'').replace(/\b[1-9]\d{10}\b/g,'[T.C. GİZLENDİ]').replace(/\b(?:\+90|0)?\s*5\d{2}[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}\b/g,'[TELEFON GİZLENDİ]').replace(/\b(0[1-9]|[1-7][0-9]|8[01])\s*[A-Za-zÇĞİÖŞÜçğıöşü]{1,3}\s*\d{2,4}\b/g,'[PLAKA GİZLENDİ]');return o.replace(/\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\b/g,(m,a,b)=>(SAFE.has(a)||SAFE.has(b)||DISTS.includes(a))?m:'[İSİM GİZLENDİ]');}
-const stCol=i=>i.status==='open'?'#DC2626':i.status==='in_progress'?'#EA580C':i.status==='resolved'?'#16A34A':'#475569';
-const stTxt=i=>i.status==='open'?((i.pressNotified||i.daysWaiting>=7)?`İLGİSİZ • ${i.daysWaiting} Gün • Basına İletildi`:`İlgisiz • ${i.daysWaiting} Gün`):i.status==='in_progress'?'İşlemde • Kurum İncelemesinde':i.status==='resolved'?'Çözümlendi':`Teyit Bekliyor (${i.confirms||0}/3)`;
-const vis=()=>issues.filter(i=>i.adminApproved!==false&&(dist==='Tüm İstanbul'||i.district===dist)&&(flt==='Tümü'||(flt==='İlgisiz'&&i.status==='open')||(flt==='İşlemde'&&i.status==='in_progress')||(flt==='Çözümlendi'&&i.status==='resolved')||(flt==='Teyit Bekleyen'&&i.status==='pending_community')));
+const stCol=i=>i.status==='pending_admin'?'#6B21A8':i.status==='open'?'#DC2626':i.status==='in_progress'?'#EA580C':i.status==='resolved'?'#16A34A':'#475569';
+const stTxt=i=>i.status==='pending_admin'?'Yönetici Kontrolü Bekliyor':i.status==='open'?((i.pressNotified||i.daysWaiting>=7)?`İLGİSİZ • ${i.daysWaiting} Gün • Basına İletildi`:`İlgisiz • ${i.daysWaiting} Gün`):i.status==='in_progress'?'İşlemde • Kurum İncelemesinde':i.status==='resolved'?'Çözümlendi':`Onay Bekliyor (${i.confirms||0}/3)`;
+const vis=()=>issues.filter(i=>i.adminApproved===true&&(dist==='Tüm İstanbul'||i.district===dist)&&(flt==='Tümü'||(flt==='İlgisiz'&&i.status==='open')||(flt==='İşlemde'&&i.status==='in_progress')||(flt==='Çözümlendi'&&i.status==='resolved')||(flt==='Onay Bekleyen'&&i.status==='pending_community')));
 function openTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('act',b.dataset.t===t));['feed','map','inst','send','kvkk'].forEach(k=>document.getElementById('tab-'+k).classList.toggle('hide',k!==t));if(t==='map')setTimeout(drawMap,60);}
 function render(){
   const fb=document.getElementById('filterBar');
-  fb.innerHTML=['Tümü','İlgisiz','İşlemde','Çözümlendi','Teyit Bekleyen'].map(f=>`<span class="chip ${f===flt?'act':''}" data-f="${f}">${f}</span>`).join('');
+  fb.innerHTML=['Tümü','İlgisiz','İşlemde','Çözümlendi','Onay Bekleyen'].map(f=>`<span class="chip ${f===flt?'act':''}" data-f="${f}">${f}</span>`).join('');
   fb.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{flt=c.dataset.f;render();});
   const list=vis();
-  document.getElementById('feedList').innerHTML=list.length?list.map(i=>`<div class="card" style="${i.code===focusCode?'outline:3px solid #064E3B':''}">
+  document.getElementById('feedList').innerHTML=list.length?list.map(i=>{
+    const evBadge=(i.evidence&&i.evidence.liveCamera&&i.evidence.gpsMatched)?' <span class="pill ev">Anlık Kamera + GPS</span>':'';
+    return`<div class="card" style="${i.code===focusCode?'outline:3px solid #064E3B':''}">
     <div class="bar" style="background:${stCol(i)}"><span>${esc(stTxt(i))}</span><span>${esc(i.code)}</span></div>
     <div class="imgbox">${i.imageUrl?`<img src="${esc(i.imageUrl)}" alt="Bildirim resmi" loading="lazy">`:'Bildirim Resmi Alanı • KVKK Korumalı'}</div>
-    <div class="body"><span class="pill">${esc(i.institution)}</span> <span class="meta">${esc(i.category)} • ${esc(i.district)}</span>
+    <div class="body"><span class="pill">${esc(i.institution)}</span>${evBadge} <span class="meta">${esc(i.category)} • ${esc(i.district)}</span>
     <p style="margin:7px 0">${esc(san(i.description))}</p>
     <div class="seal">${esc(i.seal||seal(i.code+'|'+i.district))} • ${esc((i.createdAt||'').slice(0,16).replace('T',' '))}</div>
     <div class="meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span>${esc(i.alias||'Gizli Bildirimci')} • ${i.confirms||0} teyit</span>
-      <button class="chip" onclick="copyLink('${esc(i.code)}')">Bağlantı Kopyala</button>
-    </div></div></div>`).join(''):'<div class="card"><div class="body">Bu ilçe veya filtrede kayıt yok.</div></div>';
+      <span>${esc(i.alias||'Gizli Bildirimci')} • ${i.confirms||0} onay</span>
+      <button class="chip" data-copy-code="${esc(i.code)}">Bağlantı Kopyala</button>
+    </div></div></div>`;}).join(''):'<div class="card"><div class="body">Bu ilçe veya filtrede yayınlanmış kayıt yok.</div></div>';
   const baseNames=[dist==='Tüm İstanbul'?'İstanbul İlçe Belediyesi':dist+' Belediyesi','İBB (Büyükşehir Belediyesi)',elec(dist),'İSKİ','İGDAŞ','İETT','Türk Telekom / Altyapı','Karayolları 1. Bölge Müd.'];
   const allNames=[...new Set([...Object.keys(contacts),...baseNames])];
   if(focusInst)allNames.sort((a,b)=>(a===focusInst?0:1)-(b===focusInst?0:1));
   document.getElementById('instList').innerHTML=allNames.map(n=>{const c=contacts[n]||{},em=c.email||'',wu=c.webUrl||'';return`<div class="card" style="${n===focusInst?'outline:2px solid #064E3B;background:#D1FAE5':''}"><div class="body"><strong>${esc(n)}</strong>
     <div class="meta">${em?`E-posta: <a href="mailto:${esc(em)}">${esc(em)}</a>`:'E-posta henüz kaydedilmedi.'}</div>
-    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${em?`<button class="chip" onclick="navigator.clipboard?.writeText('${esc(em)}')">E-posta Kopyala</button>`:''}${wu?`<a class="chip" target="_blank" rel="noopener" href="${esc(wu)}">Resmi Site</a>`:''}</div></div></div>`;}).join('');
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${em?`<button class="chip" data-copy-email="${esc(em)}">E-posta Kopyala</button>`:''}${wu?`<a class="chip" target="_blank" rel="noopener" href="${esc(wu)}">Resmi Site</a>`:''}</div></div></div>`;}).join('');
   if(!document.getElementById('tab-map').classList.contains('hide'))drawMap();
 }
 function drawMap(){
@@ -137,23 +180,76 @@ function drawMap(){
   const bounds=[];
   pts.forEach(i=>{const m=L.circleMarker([i.lat,i.lng],{radius:10,color:'#fff',weight:2.5,fillColor:stCol(i),fillOpacity:.95}).addTo(layerGrp);
     const em=contacts[i.institution]?.email||'';
-    m.bindPopup(`<b>${esc(i.institution)}</b><br>${esc(stTxt(i))}<br>${esc(san(i.description))}${em?`<br><small>${esc(em)}</small>`:''}<br><button style="margin-top:5px;padding:4px 8px;border:0;border-radius:6px;background:#064E3B;color:#fff;cursor:pointer" onclick="focusUnit('${esc(i.institution)}')">Birimi Göster</button>`);
+    m.bindPopup(`<b>${esc(i.institution)}</b><br>${esc(stTxt(i))}<br>${esc(san(i.description))}${em?`<br><small>${esc(em)}</small>`:''}<br><button style="margin-top:5px;padding:4px 8px;border:0;border-radius:6px;background:#064E3B;color:#fff;cursor:pointer" data-focus-inst="${esc(i.institution)}">Birimi Göster</button>`);
     bounds.push([i.lat,i.lng]);});
   mapObj.invalidateSize();
   if(bounds.length)mapObj.fitBounds(bounds,{padding:[35,35],maxZoom:14});
 }
-window.focusUnit=n=>{focusInst=n;openTab('inst');render();};
-window.copyLink=c=>{const u=location.origin+location.pathname+'?kod='+encodeURIComponent(c);navigator.clipboard?.writeText(u);alert('Paylaşım bağlantısı kopyalandı: '+u);};
+document.addEventListener('click',e=>{
+  const cBtn=e.target.closest('[data-copy-code]');
+  if(cBtn){const u=location.origin+location.pathname+'?kod='+encodeURIComponent(cBtn.dataset.copyCode);navigator.clipboard?.writeText(u);alert('Paylaşım bağlantısı kopyalandı: '+u);return;}
+  const eBtn=e.target.closest('[data-copy-email]');
+  if(eBtn){navigator.clipboard?.writeText(eBtn.dataset.copyEmail);alert('E-posta kopyalandı: '+eBtn.dataset.copyEmail);return;}
+  const fBtn=e.target.closest('[data-focus-inst]');
+  if(fBtn){focusInst=fBtn.dataset.focusInst;openTab('inst');render();}
+});
 async function init(){
   const ds=document.getElementById('distSel'),fd=document.getElementById('fDist');
   ds.innerHTML=DISTS.map(d=>`<option>${d}</option>`).join('');
   fd.innerHTML=DISTS.filter(d=>d!=='Tüm İstanbul').map(d=>`<option>${d}</option>`).join('');
   ds.onchange=()=>{dist=ds.value;render();};
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
-  document.getElementById('genBtn').onclick=()=>{const d=fd.value,c=document.getElementById('fCat').value,t=document.getElementById('fDesc').value.trim();if(t.length<5){alert('En az 5 karakter açıklama girin.');return;}
+
+  const legalChk=document.getElementById('legalChk'),genBtn=document.getElementById('genBtn'),legalHint=document.getElementById('legalHint');
+  legalChk.onchange=()=>{genBtn.disabled=!legalChk.checked;legalHint.textContent=legalChk.checked?'Hazır: Taslak oluşturulduktan sonra yönetici kontrolü beklenir.':'Devam etmek için yukarıdaki doğruluk ve hukuki sorumluluk onay kutusunu işaretleyin.';};
+
+  document.getElementById('gpsBtn').onclick=()=>{
+    const st=document.getElementById('gpsStatus');
+    if(!navigator.geolocation){st.textContent='Bu tarayıcı konum özelliğini desteklemiyor; mobil uygulamayı kullanın.';return;}
+    st.textContent='Canlı GPS konumu alınıyor...';
+    navigator.geolocation.getCurrentPosition(pos=>{
+      webGps={lat:Number(pos.coords.latitude.toFixed(6)),lng:Number(pos.coords.longitude.toFixed(6)),accuracy:Math.round(pos.coords.accuracy||0),at:new Date().toISOString()};
+      st.className='ok';
+      st.textContent=`GPS Eşleşti: ${webGps.lat}, ${webGps.lng} (±${webGps.accuracy} m)`;
+    },()=>{st.className='warn';st.textContent='GPS izni alınamadı. Konum servisini açıp tekrar deneyin veya mobil uygulamayı kullanın.';},{enableHighAccuracy:true,timeout:10000});
+  };
+
+  document.getElementById('camInput').onchange=e=>{
+    const f=e.target.files?.[0],st=document.getElementById('camStatus');
+    if(!f)return;
+    const ageMin=Math.round((Date.now()-f.lastModified)/60000);
+    webCam={fileName:f.name,sizeBytes:f.size,takenAt:new Date(f.lastModified).toISOString(),selectedAt:new Date().toISOString()};
+    if(ageMin>10){st.className='warn';st.textContent=`Seçilen dosya yaklaşık ${ageMin} dk önce oluşturulmuş görünüyor. Daha güçlü kanıt için uygulama içi kameradan anlık çekim önerilir.`;}
+    else{st.className='ok';st.textContent=`Görsel eklendi (${f.name}). En güçlü doğrulama için mobil uygulama içi anlık kamera önerilir.`;}
+  };
+
+  genBtn.onclick=()=>{
+    if(!legalChk.checked){alert('Lütfen önce doğruluk ve hukuki sorumluluk onay kutusunu işaretleyin.');return;}
+    const d=fd.value,c=document.getElementById('fCat').value,t=document.getElementById('fDesc').value.trim();
+    if(t.length<5){alert('En az 5 karakter açıklama girin.');return;}
     const now=new Date(),code='HS-34-'+(10000+now.getMilliseconds()),inst=c==='Aydınlatma'?elec(d):c==='Su / Kanalizasyon'?'İSKİ':c==='Doğalgaz'?'İGDAŞ':c==='Toplu Ulaşım'?'İETT':d+' Belediyesi';
-    const obj={id:'web_'+Date.now(),code,seal:seal(code+'|'+d+'|'+now.toISOString()),district:d,category:c,institution:inst,description:t,alias:document.getElementById('fMode').value,createdAt:now.toISOString().slice(0,19),daysWaiting:0,status:'pending_community',adminApproved:false,confirms:0,pressNotified:false};
-    document.getElementById('draftJson').textContent=JSON.stringify(obj,null,2);document.getElementById('draftWrap').classList.remove('hide');};
+    const obj={
+      id:'web_'+Date.now(),
+      code,
+      seal:seal(code+'|'+d+'|'+(webGps?webGps.lat+','+webGps.lng:'')+'|'+now.toISOString()),
+      district:d,category:c,institution:inst,description:t,
+      alias:document.getElementById('fMode').value,
+      createdAt:now.toISOString().slice(0,19),
+      daysWaiting:0,
+      status:'pending_admin',
+      adminApproved:false,
+      confirms:0,
+      pressNotified:false,
+      lat:webGps?webGps.lat:undefined,
+      lng:webGps?webGps.lng:undefined,
+      legalAccepted:true,
+      legalAcceptedAt:now.toISOString().slice(0,19),
+      rulesVersion:'1.0',
+      evidence:{liveCamera:false,webPhotoSelected:Boolean(webCam),gpsMatched:Boolean(webGps),gpsAccuracyMeters:webGps?webGps.accuracy:null,capturedAt:webCam?webCam.takenAt:null}
+    };
+    document.getElementById('draftJson').textContent=JSON.stringify(obj,null,2);
+    document.getElementById('draftWrap').classList.remove('hide');
+  };
   document.getElementById('copyDraft').onclick=()=>{navigator.clipboard?.writeText(document.getElementById('draftJson').textContent);alert('JSON taslağı kopyalandı.');};
   try{const r=await fetch('./bildirimler.json?t='+Date.now());if(r.ok)issues=await r.json();}catch{}
   try{const r=await fetch('./kurum_mailleri.json?t='+Date.now());if(r.ok)contacts=await r.json();}catch{}
