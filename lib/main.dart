@@ -1051,8 +1051,7 @@ class _MainScreenState extends State<MainScreen> {
     final base = _siteBaseUrl();
     return base.isEmpty ? '' : '$base/?kod=${Uri.encodeComponent(item.code)}';
   }
-
-  Future<void> _openExternalUrl(String rawUrl) async {
+Future<void> _openExternalUrl(String rawUrl) async {
     final uri = rawUrl.startsWith('mailto:') ? Uri.tryParse(rawUrl) : _normalizeUrl(rawUrl);
     if (uri == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Geçerli bir internet adresi bulunamadı.')));
@@ -1078,7 +1077,7 @@ class _MainScreenState extends State<MainScreen> {
     if (base.isEmpty) {
       _openSiteSettingsDialog();
       return;
-    }
+    } 
     setState(() => _syncingSite = true);
     int mailCount = 0;
     int issueCount = 0;
