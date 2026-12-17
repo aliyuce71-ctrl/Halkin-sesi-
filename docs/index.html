@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halkın Sesi • İstanbul Sivil Denetim Portalı</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--g:#064E3B;--bg:#ECFDF5;--mint:#D1FAE5;--red:#DC2626;--ora:#EA580C;--grn:#16A34A;--gry:#475569}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#0f172a}
+header{background:var(--g);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:999;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.hrow{max-width:960px;margin:auto;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px}.sub{font-size:11px;color:#A7F3D0}
+select,input,textarea{padding:7px 9px;border:1px solid #94a3b8;border-radius:8px;font:inherit;background:#fff}
+.banner{background:var(--mint);color:var(--g);font-weight:700;font-size:12px;text-align:center;padding:7px 10px}
+nav{max-width:960px;margin:8px auto 0;padding:0 10px;display:flex;gap:6px;overflow-x:auto}
+nav button{border:1px solid var(--g);background:#fff;color:var(--g);padding:7px 12px;border-radius:18px;font-weight:700;cursor:pointer;white-space:nowrap}
+nav button.act{background:var(--g);color:#fff}
+main{max-width:960px;margin:8px auto 30px;padding:0 10px}.hide{display:none!important}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{border:1px solid #a7f3d0;background:#fff;color:var(--g);border-radius:16px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.chip.act{background:var(--g);color:#fff;border-color:var(--g)}
+.card{background:#fff;border:1px solid #a7f3d0;border-radius:12px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.bar{color:#fff;font-size:12px;font-weight:700;padding:6px 10px;display:flex;justify-content:space-between;gap:8px}
+.body{padding:10px}.meta{font-size:12px;color:#475569;margin-top:6px}
+.seal{background:#F0FDF4;border:1px solid #A7F3D0;border-radius:6px;padding:5px 8px;font-size:11px;color:var(--g);font-weight:600;margin-top:7px}
+.pill{display:inline-block;background:var(--mint);color:var(--g);border-radius:12px;padding:2px 8px;font-size:11px;font-weight:700}
+.btn{background:var(--g);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:13px}
+.btn.alt{background:#fff;color:var(--g);border:1px solid var(--g)}
+#map{height:430px;border-radius:12px;border:2px solid var(--g)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--g)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}label{font-size:12px;font-weight:700;color:var(--g)}
+pre{background:#0f172a;color:#a7f3d0;padding:10px;border-radius:8px;overflow-x:auto;font-size:11px}
+.imgbox{background:#F0FDF4;border-bottom:1px solid #A7F3D0;text-align:center;padding:16px 8px;font-size:12px;color:var(--g);font-weight:600}
+.imgbox img{max-height:220px;max-width:100%;border-radius:8px}
+</style>
+</head>
+<body>
+<header><div class="hrow">
+  <div><div class="brand">Halkın Sesi</div><div class="sub">İstanbul Sivil Denetim Web Portalı • Uygulama ile Entegre</div></div>
+  <select id="distSel" aria-label="İlçe Seç"></select>
+</div></header>
+<div class="banner">Bağımsızlık, şeffaflık ve doğruluk temel ilkemizdir. Yüz, plaka, telefon ve isimler KVKK kapsamında gizlenir.</div>
+<nav>
+  <button data-t="feed" class="act">Akış</button>
+  <button data-t="map">Harita</button>
+  <button data-t="inst">Kurumlar</button>
+  <button data-t="send">Bildir</button>
+  <button data-t="kvkk">Gizlilik &amp; Hesap Sil</button>
+</nav>
+<main>
+  <section id="tab-feed">
+    <div class="chips" id="filterBar"></div>
+    <div id="feedList"></div>
+  </section>
+  <section id="tab-map" class="hide">
+    <div class="legend">
+      <span><i class="dot" style="background:var(--red)"></i>İlgisiz</span>
+      <span><i class="dot" style="background:var(--ora)"></i>İşlemde</span>
+      <span><i class="dot" style="background:var(--grn)"></i>Çözümlendi</span>
+      <span><i class="dot" style="background:var(--gry)"></i>Teyit Bekleyen</span>
+    </div>
+    <div id="map"></div>
+  </section>
+  <section id="tab-inst" class="hide">
+    <div class="card"><div class="body"><strong>Yetkili Kurumlar ve Kayıtlı İletişim Adresleri</strong><div class="meta">Liste <code>kurum_mailleri.json</code> dosyasından yüklenir ve Android uygulamasıyla ortak kullanılır.</div></div></div>
+    <div id="instList"></div>
+  </section>
+  <section id="tab-send" class="hide">
+    <div class="card"><div class="body">
+      <strong>Yeni Bildirim Taslağı Oluştur (Mühürlü JSON)</strong>
+      <div class="meta" style="margin-bottom:8px">Bu sayfa statik barındırıldığından oluşturduğunuz kayıt mühürlü JSON olarak hazırlanır; yönetici onayından sonra <code>bildirimler.json</code> dosyasına eklenerek sitede ve uygulamada yayınlanır.</div>
+      <div class="field"><label>İlçe</label><select id="fDist"></select></div>
+      <div class="field"><label>Kategori</label><select id="fCat"><option>Altyapı</option><option>Aydınlatma</option><option>Su / Kanalizasyon</option><option>Doğalgaz</option><option>Toplu Ulaşım</option><option>Çevre / Çöp</option></select></div>
+      <div class="field"><label>Hesap Türü</label><select id="fMode"><option value="Kayıtlı Kullanıcı">1. Kayıtlı Kullanıcı (Yeşil)</option><option value="Kayıtsız Kullanıcı">2. Kayıtsız Kullanıcı (Turuncu)</option><option value="Gizli Kullanıcı" selected>3. Gizli Kullanıcı (Kırmızı)</option></select></div>
+      <div class="field"><label>Açıklama (isim ve plakalar otomatik gizlenir)</label><textarea id="fDesc" rows="3"></textarea></div>
+      <button class="btn" id="genBtn">Mühürle ve Taslak Oluştur</button>
+      <div id="draftWrap" class="hide" style="margin-top:10px"><pre id="draftJson"></pre><button class="btn alt" id="copyDraft">JSON Kopyala</button></div>
+    </div></div>
+  </section>
+  <section id="tab-kvkk" class="hide">
+    <div id="gizlilik" class="card"><div class="body">
+      <strong>Resmi Kurum Bilgilendirmesi ve KVKK Gizlilik Politikası</strong>
+      <p class="meta">Halkın Sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez. Bağımsız sivil denetim platformudur.</p>
+      <p class="meta">Kamera, konum (GPS) ve isteğe bağlı kayıt bilgileri yalnızca sivil denetim bildirimi oluşturmak için işlenir. Açık metinlerde T.C. kimlik numarası, telefon, araç plakası ve özel isimler kamu görünümünde otomatik maskelenir; fotoğraflardaki yüz/plaka bölgeleri bulanıklaştırılarak yönetici onayının ardından yayınlanır.</p>
+    </div></div>
+    <div id="hesap-sil" class="card"><div class="body">
+      <strong>Hesap ve Veri Silme Talebi</strong>
+      <p class="meta">Kayıtlı hesabınızın ve ilişkili verilerin kalıcı olarak silinmesi için uygulama içindeki <em>Hesap</em> bölümünü kullanabilir veya kayıtlı e-posta/rumuz bilginizle platform yöneticisine silme talebinizi iletebilirsiniz.</p>
+      <div class="meta">API / Uygulama Entegrasyon Dosyaları: <a href="./bildirimler.json">bildirimler.json</a> • <a href="./kurum_mailleri.json">kurum_mailleri.json</a></div>
+    </div></div>
+  </section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DISTS=['Tüm İstanbul','Adalar','Arnavutköy','Ataşehir','Avcılar','Bağcılar','Bahçelievler','Bakırköy','Başakşehir','Bayrampaşa','Beşiktaş','Beykoz','Beylikdüzü','Beyoğlu','Büyükçekmece','Çatalca','Çekmeköy','Esenler','Esenyurt','Eyüpsultan','Fatih','Gaziosmanpaşa','Güngören','Kadıköy','Kağıthane','Kartal','Küçükçekmece','Maltepe','Pendik','Sancaktepe','Sarıyer','Silivri','Sultanbeyli','Sultangazi','Şile','Şişli','Tuzla','Ümraniye','Üsküdar','Zeytinburnu'];
+const ANAT=new Set(['Adalar','Ataşehir','Beykoz','Çekmeköy','Kadıköy','Kartal','Maltepe','Pendik','Sancaktepe','Sultanbeyli','Şile','Tuzla','Ümraniye','Üsküdar']);
+const SAFE=new Set(['İstanbul','Belediyesi','Büyükşehir','Müdürlüğü','Mahallesi','Caddesi','Sokağı','Bulvarı','Meydanı','Parkı','Okulu','Hastanesi','Türk','Telekom']);
+let issues=[],contacts={},dist='Tüm İstanbul',flt='Tümü',focusCode='',focusInst='',mapObj,layerGrp;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const elec=d=>d==='Tüm İstanbul'?'BEDAŞ / AYEDAŞ':(ANAT.has(d)?'AYEDAŞ':'BEDAŞ');
+function seal(raw){let h=0x811c9dc5;for(const b of new TextEncoder().encode('HS_TRUST::'+raw))h=Math.imul(h^b,0x01000193)>>>0;return'HS-SEAL-'+h.toString(16).toUpperCase().padStart(8,'0');}
+function san(s){let o=String(s||'').replace(/\b[1-9]\d{10}\b/g,'[T.C. GİZLENDİ]').replace(/\b(?:\+90|0)?\s*5\d{2}[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}\b/g,'[TELEFON GİZLENDİ]').replace(/\b(0[1-9]|[1-7][0-9]|8[01])\s*[A-Za-zÇĞİÖŞÜçğıöşü]{1,3}\s*\d{2,4}\b/g,'[PLAKA GİZLENDİ]');return o.replace(/\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\b/g,(m,a,b)=>(SAFE.has(a)||SAFE.has(b)||DISTS.includes(a))?m:'[İSİM GİZLENDİ]');}
+const stCol=i=>i.status==='open'?'#DC2626':i.status==='in_progress'?'#EA580C':i.status==='resolved'?'#16A34A':'#475569';
+const stTxt=i=>i.status==='open'?((i.pressNotified||i.daysWaiting>=7)?`İLGİSİZ • ${i.daysWaiting} Gün • Basına İletildi`:`İlgisiz • ${i.daysWaiting} Gün`):i.status==='in_progress'?'İşlemde • Kurum İncelemesinde':i.status==='resolved'?'Çözümlendi':`Teyit Bekliyor (${i.confirms||0}/3)`;
+const vis=()=>issues.filter(i=>i.adminApproved!==false&&(dist==='Tüm İstanbul'||i.district===dist)&&(flt==='Tümü'||(flt==='İlgisiz'&&i.status==='open')||(flt==='İşlemde'&&i.status==='in_progress')||(flt==='Çözümlendi'&&i.status==='resolved')||(flt==='Teyit Bekleyen'&&i.status==='pending_community')));
+function openTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('act',b.dataset.t===t));['feed','map','inst','send','kvkk'].forEach(k=>document.getElementById('tab-'+k).classList.toggle('hide',k!==t));if(t==='map')setTimeout(drawMap,60);}
+function render(){
+  const fb=document.getElementById('filterBar');
+  fb.innerHTML=['Tümü','İlgisiz','İşlemde','Çözümlendi','Teyit Bekleyen'].map(f=>`<span class="chip ${f===flt?'act':''}" data-f="${f}">${f}</span>`).join('');
+  fb.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{flt=c.dataset.f;render();});
+  const list=vis();
+  document.getElementById('feedList').innerHTML=list.length?list.map(i=>`<div class="card" style="${i.code===focusCode?'outline:3px solid #064E3B':''}">
+    <div class="bar" style="background:${stCol(i)}"><span>${esc(stTxt(i))}</span><span>${esc(i.code)}</span></div>
+    <div class="imgbox">${i.imageUrl?`<img src="${esc(i.imageUrl)}" alt="Bildirim resmi" loading="lazy">`:'Bildirim Resmi Alanı • KVKK Korumalı'}</div>
+    <div class="body"><span class="pill">${esc(i.institution)}</span> <span class="meta">${esc(i.category)} • ${esc(i.district)}</span>
+    <p style="margin:7px 0">${esc(san(i.description))}</p>
+    <div class="seal">${esc(i.seal||seal(i.code+'|'+i.district))} • ${esc((i.createdAt||'').slice(0,16).replace('T',' '))}</div>
+    <div class="meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span>${esc(i.alias||'Gizli Bildirimci')} • ${i.confirms||0} teyit</span>
+      <button class="chip" onclick="copyLink('${esc(i.code)}')">Bağlantı Kopyala</button>
+    </div></div></div>`).join(''):'<div class="card"><div class="body">Bu ilçe veya filtrede kayıt yok.</div></div>';
+  const baseNames=[dist==='Tüm İstanbul'?'İstanbul İlçe Belediyesi':dist+' Belediyesi','İBB (Büyükşehir Belediyesi)',elec(dist),'İSKİ','İGDAŞ','İETT','Türk Telekom / Altyapı','Karayolları 1. Bölge Müd.'];
+  const allNames=[...new Set([...Object.keys(contacts),...baseNames])];
+  if(focusInst)allNames.sort((a,b)=>(a===focusInst?0:1)-(b===focusInst?0:1));
+  document.getElementById('instList').innerHTML=allNames.map(n=>{const c=contacts[n]||{},em=c.email||'',wu=c.webUrl||'';return`<div class="card" style="${n===focusInst?'outline:2px solid #064E3B;background:#D1FAE5':''}"><div class="body"><strong>${esc(n)}</strong>
+    <div class="meta">${em?`E-posta: <a href="mailto:${esc(em)}">${esc(em)}</a>`:'E-posta henüz kaydedilmedi.'}</div>
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${em?`<button class="chip" onclick="navigator.clipboard?.writeText('${esc(em)}')">E-posta Kopyala</button>`:''}${wu?`<a class="chip" target="_blank" rel="noopener" href="${esc(wu)}">Resmi Site</a>`:''}</div></div></div>`;}).join('');
+  if(!document.getElementById('tab-map').classList.contains('hide'))drawMap();
+}
+function drawMap(){
+  if(!window.L)return;
+  if(!mapObj){mapObj=L.map('map').setView([41.1856,28.7412],11);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapObj);layerGrp=L.layerGroup().addTo(mapObj);}
+  layerGrp.clearLayers();
+  const pts=vis().filter(i=>typeof i.lat==='number'&&typeof i.lng==='number');
+  const bounds=[];
+  pts.forEach(i=>{const m=L.circleMarker([i.lat,i.lng],{radius:10,color:'#fff',weight:2.5,fillColor:stCol(i),fillOpacity:.95}).addTo(layerGrp);
+    const em=contacts[i.institution]?.email||'';
+    m.bindPopup(`<b>${esc(i.institution)}</b><br>${esc(stTxt(i))}<br>${esc(san(i.description))}${em?`<br><small>${esc(em)}</small>`:''}<br><button style="margin-top:5px;padding:4px 8px;border:0;border-radius:6px;background:#064E3B;color:#fff;cursor:pointer" onclick="focusUnit('${esc(i.institution)}')">Birimi Göster</button>`);
+    bounds.push([i.lat,i.lng]);});
+  mapObj.invalidateSize();
+  if(bounds.length)mapObj.fitBounds(bounds,{padding:[35,35],maxZoom:14});
+}
+window.focusUnit=n=>{focusInst=n;openTab('inst');render();};
+window.copyLink=c=>{const u=location.origin+location.pathname+'?kod='+encodeURIComponent(c);navigator.clipboard?.writeText(u);alert('Paylaşım bağlantısı kopyalandı: '+u);};
+async function init(){
+  const ds=document.getElementById('distSel'),fd=document.getElementById('fDist');
+  ds.innerHTML=DISTS.map(d=>`<option>${d}</option>`).join('');
+  fd.innerHTML=DISTS.filter(d=>d!=='Tüm İstanbul').map(d=>`<option>${d}</option>`).join('');
+  ds.onchange=()=>{dist=ds.value;render();};
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
+  document.getElementById('genBtn').onclick=()=>{const d=fd.value,c=document.getElementById('fCat').value,t=document.getElementById('fDesc').value.trim();if(t.length<5){alert('En az 5 karakter açıklama girin.');return;}
+    const now=new Date(),code='HS-34-'+(10000+now.getMilliseconds()),inst=c==='Aydınlatma'?elec(d):c==='Su / Kanalizasyon'?'İSKİ':c==='Doğalgaz'?'İGDAŞ':c==='Toplu Ulaşım'?'İETT':d+' Belediyesi';
+    const obj={id:'web_'+Date.now(),code,seal:seal(code+'|'+d+'|'+now.toISOString()),district:d,category:c,institution:inst,description:t,alias:document.getElementById('fMode').value,createdAt:now.toISOString().slice(0,19),daysWaiting:0,status:'pending_community',adminApproved:false,confirms:0,pressNotified:false};
+    document.getElementById('draftJson').textContent=JSON.stringify(obj,null,2);document.getElementById('draftWrap').classList.remove('hide');};
+  document.getElementById('copyDraft').onclick=()=>{navigator.clipboard?.writeText(document.getElementById('draftJson').textContent);alert('JSON taslağı kopyalandı.');};
+  try{const r=await fetch('./bildirimler.json?t='+Date.now());if(r.ok)issues=await r.json();}catch{}
+  try{const r=await fetch('./kurum_mailleri.json?t='+Date.now());if(r.ok)contacts=await r.json();}catch{}
+  const q=new URLSearchParams(location.search);
+  if(q.get('ilce')&&DISTS.includes(q.get('ilce'))){dist=q.get('ilce');ds.value=dist;}
+  if(q.get('kod'))focusCode=q.get('kod');
+  if(q.get('kurum')){focusInst=q.get('kurum');openTab('inst');}
+  if(location.hash==='#gizlilik'||location.hash==='#hesap-sil')openTab('kvkk');
+  render();
+}
+init();
+</script>
+</body>
+</html>
