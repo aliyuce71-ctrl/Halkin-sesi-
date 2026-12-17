@@ -13,7 +13,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Java 17 Kur
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -24,6 +24,46 @@ jobs:
           channel: 'stable'
 
       - name: Temiz Klasorde Proje Olustur ve Derle
+      - name: Gradle Onbellegi
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Maven Central Yansisi (429 Korumasi)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def mirrorUrl = new URI("https://maven-central.storage-download.googleapis.com/maven2/")
+          def addMirror = { repos ->
+              repos.maven { MavenArtifactRepository r ->
+                  r.name = "GoogleMavenCentralMirror"
+                  r.url = mirrorUrl
+              }
+          }
+
+          gradle.beforeSettings { settings ->
+              addMirror(settings.pluginManagement.repositories)
+              try {
+                  addMirror(settings.dependencyResolutionManagement.repositories)
+              } catch (Exception ignored) {}
+          }
+
+          gradle.beforeProject { proj ->
+              try {
+                  addMirror(proj.buildscript.repositories)
+              } catch (Exception ignored) {}
+              try {
+                  addMirror(proj.repositories)
+              } catch (Exception ignored) {}
+          }
+          EOF  
         run: |
           mkdir -p /tmp/halkin_sesi_build
           cp lib/main.dart /tmp/main.dart
