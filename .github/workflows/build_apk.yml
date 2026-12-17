@@ -37,8 +37,7 @@ jobs:
       - name: Maven Central Yansisi
         run: |
           mkdir -p ~/.gradle/init.d
-          printf 'gradle.beforeSettings{s->s.pluginManagement.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};try{s.dependencyResolutionManagement.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"}}catch(e){}}\ngradle.beforeProject{p->try{p.buildscript.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"}}catch(e){};try{p.repositories.maven{url="https://maven-central.storage-download.googleapis.com/maven2/"}}catch(e){}}\n' > ~/.gradle/init.d/mirror.gradle
-
+          printf 'gradle.beforeSettings{s->s.pluginManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};gradlePluginPortal();google();mavenCentral()};try{s.dependencyResolutionManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\ngradle.beforeProject{p->try{p.buildscript.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){};try{p.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\n' > ~/.gradle/init.d/mirror.gradle
       - name: Temiz Klasorde Proje Olustur ve Derle
         run: |
           rm -rf /tmp/halkin_sesi_build
