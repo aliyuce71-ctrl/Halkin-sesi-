@@ -1,0 +1,53 @@
+[
+  {
+    "id": "web_10482",
+    "code": "HS-34-10482",
+    "district": "Arnavutköy",
+    "category": "Altyapı",
+    "institution": "Arnavutköy Belediyesi",
+    "description": "Ana caddedeki derin çukur su doluyor, yağmurda tehlike oluşturuyor.",
+    "alias": "Gizli Bildirimci #7712",
+    "createdAt": "2026-12-09T10:30:00",
+    "daysWaiting": 8,
+    "status": "open",
+    "adminApproved": true,
+    "confirms": 5,
+    "pressNotified": true,
+    "lat": 41.1856,
+    "lng": 28.7412
+  },
+  {
+    "id": "web_10640",
+    "code": "HS-34-10640",
+    "district": "Arnavutköy",
+    "category": "Aydınlatma",
+    "institution": "BEDAŞ",
+    "description": "Merkez sokaktaki arızalı sokak lambası için ekip yönlendirildi.",
+    "alias": "Gizli Bildirimci #5120",
+    "createdAt": "2026-12-15T09:00:00",
+    "daysWaiting": 2,
+    "status": "in_progress",
+    "adminApproved": true,
+    "confirms": 3,
+    "pressNotified": false,
+    "lat": 41.1815,
+    "lng": 28.7345
+  },
+  {
+    "id": "web_10688",
+    "code": "HS-34-10688",
+    "district": "Arnavutköy",
+    "category": "Toplu Ulaşım",
+    "institution": "İETT",
+    "description": "Kırık otobüs durağı camı yenilendi ve çevre temizlendi.",
+    "alias": "Kayıtlı Üye #4401",
+    "createdAt": "2026-12-12T14:20:00",
+    "daysWaiting": 0,
+    "status": "resolved",
+    "adminApproved": true,
+    "confirms": 4,
+    "pressNotified": false,
+    "lat": 41.1912,
+    "lng": 28.7495
+  }
+]
