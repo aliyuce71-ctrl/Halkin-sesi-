@@ -491,7 +491,7 @@ class _MainScreenState extends State<MainScreen> {
           _regEmailCtrl.text = _regEmail;
         }
         if (rawCmp != null && rawCmp.isNotEmpty) {
-          final list = (jsonDecode(rawCmp) as List).whereType().map(CampaignItem.fromMap).where((c) => c.businessName.isNotEmpty && c.title.isNotEmpty).toList();
+         final list = (jsonDecode(rawCmp) as List).where((e) => e is Map).map((e) => CampaignItem.fromMap(e as Map)).where((c) => c.businessName.isNotEmpty && c.title.isNotEmpty).toList();
           if (list.isNotEmpty) { _campaigns..clear()..addAll(list); }
         }
       });
