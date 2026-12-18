@@ -1,4 +1,4 @@
-name: Halkin Sesi Android APK Uret
+name: maviGOZ Android APK Uret
 
 on:
   push:
@@ -38,19 +38,20 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d
           printf 'gradle.beforeSettings{s->s.pluginManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};gradlePluginPortal();google();mavenCentral()};try{s.dependencyResolutionManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\ngradle.beforeProject{p->try{p.buildscript.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){};try{p.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\n' > ~/.gradle/init.d/mirror.gradle
+
       - name: Temiz Klasorde Proje Olustur ve Derle
         run: |
-          rm -rf /tmp/halkin_sesi_build
-          flutter create --org org.halkinsesi --project-name halkin_sesi /tmp/halkin_sesi_build
-          cp lib/main.dart /tmp/halkin_sesi_build/lib/main.dart
-          cd /tmp/halkin_sesi_build
+          rm -rf /tmp/mavigoz_build
+          flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
+          cp lib/main.dart /tmp/mavigoz_build/lib/main.dart
+          cd /tmp/mavigoz_build
           flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher
-          python3 -c 'import pathlib; p=pathlib.Path("android/app/src/main/AndroidManifest.xml"); t=p.read_text(); ins="<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.CAMERA\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <queries>\n        <intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent>\n        <intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"http\"/></intent>\n        <intent><action android:name=\"android.intent.action.SENDTO\"/><data android:scheme=\"mailto\"/></intent>\n    </queries>\n    <application"; p.write_text(t.replace("<application",ins,1) if "android.permission.CAMERA" not in t else t)'
+          python3 -c 'import pathlib; p=pathlib.Path("android/app/src/main/AndroidManifest.xml"); t=p.read_text(); ins="<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.CAMERA\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <queries>\n        <intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent>\n        <intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"http\"/></intent>\n        <intent><action android:name=\"android.intent.action.SENDTO\"/><data android:scheme=\"mailto\"/></intent>\n    </queries>\n    <application"; t=t.replace("<application",ins,1) if "android.permission.CAMERA" not in t else t; t=t.replace("android:label=\"mavigoz\"","android:label=\"maviGÖZ\""); p.write_text(t)'
           python3 -c 'import pathlib; [p.write_text(p.read_text().replace("android {","android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n",1)) for p in [pathlib.Path("android/app/build.gradle.kts"),pathlib.Path("android/app/build.gradle")] if p.exists() and "checkReleaseBuilds" not in p.read_text()]'
           flutter build apk --release || (sleep 15 && flutter build apk --release)
 
       - name: APK Dosyasini Indirmeye Hazirla
         uses: actions/upload-artifact@v4
         with:
-          name: halkin-sesi-apk
-          path: /tmp/halkin_sesi_build/build/app/outputs/flutter-apk/app-release.apk
+          name: mavigoz-apk
+          path: /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk
