@@ -1114,7 +1114,8 @@ class _MainScreenState extends State<MainScreen> {
       if (cBody != null) {
         final decoded = jsonDecode(cBody);
         if (decoded is List) {
-          for (final entry in decoded.whereType()) {
+          for (final entry in decoded) {
+            if (entry is! Map) continue; {
             final c = CampaignItem.fromMap(entry);
             if (c.businessName.isEmpty || c.title.isEmpty || c.isExpired) continue;
             final idx = _campaigns.indexWhere((x) => x.id == c.id);
