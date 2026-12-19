@@ -2348,12 +2348,13 @@ class _MainScreenState extends State<MainScreen> {
     final hasAv = _accountMode == AccountMode.registered &&
         _regAvatarPath != null &&
         File(_regAvatarPath!).existsSync();
-     < final leaders = [
+    final leaders = [
       {'name': 'KentGozcusu', 'pts': 145, 'mode': AccountMode.registered},
       {'name': 'ModaSakin', 'pts': 110, 'mode': AccountMode.registered},
       {'name': _currentAlias, 'pts': _myPoints, 'mode': _accountMode},
       {'name': 'Misafir #9104', 'pts': 65, 'mode': AccountMode.guest},
-    ]..sort((a, b) => (b['pts'] as int).compareTo(a['pts'] as int));>
+    ];
+    leaders.sort((a, b) => (b['pts'] as int).compareTo(a['pts'] as int));
     
     return ListView(
       padding: const EdgeInsets.all(12),
