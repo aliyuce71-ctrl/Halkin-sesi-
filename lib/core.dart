@@ -49,6 +49,12 @@ const Set<String> kAnatolian = {
   'Pendik', 'Sancaktepe', 'Sultanbeyli', 'Şile', 'Tuzla', 'Ümraniye', 'Üsküdar',
 };
 
+const Set<String> kStopWords = {
+  'bir', 'var', 'yok', 'için', 'ile', 'çok', 'ama', 'veya', 'gibi',
+  'olan', 'olarak', 'daha', 'kadar', 'sonra', 'önce', 'lütfen', 'bizi',
+  'biz', 'tüm', 'her', 'gün', 'hafta', 'hala', 'hâlâ', 'nedeniyle',
+};
+
 String electricFor(String d) {
   if (d == 'Tüm İstanbul') return 'BEDAŞ / AYEDAŞ';
   return kAnatolian.contains(d) ? 'AYEDAŞ' : 'BEDAŞ';
@@ -72,7 +78,7 @@ String makeSeal(String raw) {
   for (final b in utf8.encode('MG_TRUST::$raw')) {
     h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF;
   }
-  return 'MG-SEAL-${h.toRadixString(16).toUpperCase().padLeft(8, '0')}';
+  return 'MG-OZET-${h.toRadixString(16).toUpperCase().padLeft(8, '0')}';
 }
 
 String makeCode(DateTime now) {
@@ -126,6 +132,39 @@ String rankTitle(int pts) {
   if (pts >= 100) return 'Altın Kent Denetçisi';
   if (pts >= 50) return 'Gümüş Gözlemci';
   return 'Bronz Vatandaş';
+}
+
+String normalizeTurkish(String s) {
+  return s
+      .replaceAll('İ', 'i')
+      .replaceAll('I', 'ı')
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-zçğıöşü0-9\s]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+Set<String> textTokens(String s) {
+  final out = <String>{};
+  final parts = normalizeTurkish(s).split(' ');
+  for (final w in parts) {
+    if (w.length < 3) continue;
+    if (kStopWords.contains(w)) continue;
+    out.add(w);
+  }
+  return out;
+}
+
+double jaccardSimilarity(String a, String b) {
+  final ta = textTokens(a);
+  final tb = textTokens(b);
+  if (ta.isEmpty || tb.isEmpty) return 0.0;
+  var hit = 0;
+  for (final w in ta) {
+    if (tb.contains(w)) hit++;
+  }
+  final union = ta.length + tb.length - hit;
+  return union == 0 ? 0.0 : hit / union;
 }
 
 const Set<String> kSafeWords = {
@@ -290,6 +329,17 @@ class IssueItem {
   final String imageCheckStatus;
   final List<String> imageFindings;
 
+  String? resolvedImagePath;
+  String? resolvedImageUrl;
+  DateTime? resolvedAt;
+  bool resolvedPending;
+  String? resolvedByAlias;
+  bool resolvedGpsVerified;
+  String resolvedImageCheckStatus;
+  List<String> resolvedImageFindings;
+  String? resolvedNote;
+  int thanksCount;
+
   IssueItem({
     required this.id,
     required this.code,
@@ -321,8 +371,83 @@ class IssueItem {
     this.imageCheckStatus = 'Görsel Eklenmedi',
     this.imageSuspicious = false,
     List<String>? imageFindings,
+    this.resolvedImagePath,
+    this.resolvedImageUrl,
+    this.resolvedAt,
+    this.resolvedPending = false,
+    this.resolvedByAlias,
+    this.resolvedGpsVerified = false,
+    this.resolvedImageCheckStatus = '',
+    List<String>? resolvedImageFindings,
+    this.resolvedNote,
+    this.thanksCount = 0,
   })  : blurZones = blurZones ?? [],
-        imageFindings = imageFindings ?? [];
+        imageFindings = imageFindings ?? [],
+        resolvedImageFindings = resolvedImageFindings ?? [];
+}
+
+class DuplicateMatch {
+  final IssueItem item;
+  final double? distanceMeters;
+  final double textScore;
+  final String reason;
+
+  const DuplicateMatch({
+    required this.item,
+    required this.distanceMeters,
+    required this.textScore,
+    required this.reason,
+  });
+}
+
+DuplicateMatch? findLikelyDuplicate({
+  required IssueItem candidate,
+  required List<IssueItem> existing,
+}) {
+  DuplicateMatch? best;
+  double bestRank = -1;
+
+  for (final e in existing) {
+    if (e.status == 'resolved') continue;
+    if (e.kind != candidate.kind) continue;
+
+    double? distMeters;
+    if (candidate.lat != null && candidate.lng != null && e.lat != null && e.lng != null) {
+      distMeters = Geolocator.distanceBetween(
+        candidate.lat!,
+        candidate.lng!,
+        e.lat!,
+        e.lng!,
+      );
+    }
+
+    final sameDist = e.district == candidate.district;
+    final sameCat = e.category == candidate.category;
+    final sim = jaccardSimilarity(candidate.description, e.description);
+    final exactText = normalizeTurkish(candidate.description) == normalizeTurkish(e.description);
+
+    String? reason;
+    double rank = -1;
+    if (sameCat && distMeters != null && distMeters <= 100) {
+      reason = 'Bu noktaya yaklaşık ${distMeters.round()} m mesafede aynı kategoride açık kayıt var.';
+      rank = 2.0 + (100 - distMeters) / 100.0;
+    } else if (sameDist && sameCat && (exactText || sim >= 0.45)) {
+      final pct = exactText ? 100 : (sim * 100).round();
+      reason = 'Aynı ilçe ve kategoride benzer bir kayıt bulundu (%$pct kelime örtüşmesi).';
+      rank = 1.0 + sim;
+    }
+
+    if (reason != null && rank > bestRank) {
+      bestRank = rank;
+      best = DuplicateMatch(
+        item: e,
+        distanceMeters: distMeters,
+        textScore: sim,
+        reason: reason,
+      );
+    }
+  }
+  return best;
 }
 
 class CampaignItem {
