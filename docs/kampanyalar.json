@@ -1,0 +1,49 @@
+[
+  {
+    "id": "cmp_1",
+    "businessName": "Hadımköy Fırın & Kafe",
+    "title": "Sabah Kahvesi %20 İndirim",
+    "description": "Hafta içi 07:30–11:00 arası filtre kahve ve poğaça menülerinde %20 indirim.",
+    "district": "Arnavutköy",
+    "expiresAt": "2027-01-31",
+    "lat": 41.1872,
+    "lng": 28.7448,
+    "address": "Merkez Mah. Atatürk Cad. No:18",
+    "adminApproved": true
+  },
+  {
+    "id": "cmp_2",
+    "businessName": "Yeşilpark Kırtasiye",
+    "title": "Okul Defterlerinde 3 Al 2 Öde",
+    "description": "Seçili defter ve boya kalemlerinde yerel esnaf fırsatı.",
+    "district": "Arnavutköy",
+    "expiresAt": "2027-02-28",
+    "lat": 41.1838,
+    "lng": 28.7365,
+    "address": "İstiklal Cad. No:42",
+    "adminApproved": true
+  },
+  {
+    "id": "cmp_3",
+    "businessName": "Moda Kahvecisi",
+    "title": "2. İçecek %50 İndirim",
+    "description": "Hafta sonu yerel esnaf kampanyası.",
+    "district": "Kadıköy",
+    "expiresAt": "2027-01-25",
+    "lat": 40.9875,
+    "lng": 29.0268,
+    "address": "Caferağa Mah. Moda Cad.",
+    "adminApproved": true
+  },
+  {
+    "id": "cmp_exp",
+    "businessName": "Süresi Dolmuş Test Kampanyası",
+    "title": "Eski Fırsat (Gizli Kalmalı)",
+    "description": "Süresi dolduğu için Keşfet haritasında görünmez.",
+    "district": "Arnavutköy",
+    "expiresAt": "2026-11-30",
+    "lat": 41.189,
+    "lng": 28.746,
+    "adminApproved": true
+  }
+]
