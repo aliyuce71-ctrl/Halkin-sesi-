@@ -105,6 +105,7 @@ class _MainScreenState extends State<MainScreen> {
   final Set<String> _hidden = {};
   final Set<String> _blocked = {};
   final Set<String> _confirmed = {};
+  final Set<String> _thanked = {};
   final List<InstItem> _customInsts = [];
   Map<String, Map<String, String>> _instContacts = {};
 
@@ -213,6 +214,8 @@ class _MainScreenState extends State<MainScreen> {
       description: 'Kırık otobüs durağı camı yenilendi ve çevre temizlendi.',
       alias: 'Yolcu34', createdAt: DateTime.now().subtract(const Duration(days: 5)),
       daysWaiting: 0, status: 'resolved', adminApproved: true, confirms: 4,
+      resolvedAt: DateTime.now().subtract(const Duration(days: 1)),
+      thanksCount: 6,
       lat: 41.1912, lng: 28.7495,
     ),
     IssueItem(
@@ -523,8 +526,9 @@ class _MainScreenState extends State<MainScreen> {
           child: Text(
             '• Bağımsızlık: maviGÖZ halkın sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.\n\n'
             '• KVKK & Gizlilik: Kayıtlı kullanıcıların ad soyad, telefon ve e-posta bilgileri gizli tutulur; kamuda yalnızca nick görünür. Açık metinlerde T.C., telefon, plaka ve özel isimler maskelenir.\n\n'
-            '• Yönetici Girişi & Kanıt: Yönetici modu şifre yerine cihazın parmak izi okuyucusuyla açılır. Her sorun ve istek yönetici kontrolünden sonra yayınlanır. Görseller uygulama içi kameradan ham çekim olarak alınır ve yapay zeka / EXIF ön taramasından geçer.\n\n'
-            '• Keşfet Kampanyaları: Süresi dolan hiçbir kampanya yayınlanmaz; sorun haritası ayrı Harita sekmesindedir.',
+            '• Kayıt Kuralları: Bildirim başına tek anlık fotoğraf alınır; istekler en fazla 200 karakterdir. Aynı konum/kategoride benzer kayıtlar mükerrer uyarısıyla yönlendirilir.\n\n'
+            '• Çözüm & Teşekkür: Çözülen sorunlarda tek sonrası fotoğrafı yönetici kontrolüyle yayınlanır ve Topluluk Teşekkür Rozeti açılır.\n\n'
+            '• Yönetici Girişi & Kanıt: Yönetici modu şifre yerine cihazın parmak izi okuyucusuyla açılır. Ekrandaki doğrulama özeti teknik kayıt takibidir; resmi zaman damgası değildir.',
             style: TextStyle(fontSize: 12.5, height: 1.4),
           ),
         ),
@@ -538,7 +542,7 @@ class _MainScreenState extends State<MainScreen> {
       if (_hidden.contains(e.id) || _blocked.contains(e.alias)) return false;
       if (!_admin && !e.adminApproved) return false;
       if (_district != 'Tüm İstanbul' && e.district != _district) return false;
-      if (_filter == 'Yönetici Onayı') return !e.adminApproved;
+      if (_filter == 'Yönetici Onayı') return !e.adminApproved || e.resolvedPending;
       if (_filter == 'Cevapsız (7+ Gün)') return e.kind == 'issue' && e.status == 'open';
       if (_filter == 'İşlemde') return e.status == 'in_progress';
       if (_filter == 'Onay Bekleyen') return e.status == 'pending_community';
@@ -583,6 +587,46 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  void _thankResolved(IssueItem item) {
+    if (_thanked.contains(item.id)) {
+      _snack('Bu çözüm için zaten teşekkür ettiniz.');
+      return;
+    }
+    setState(() {
+      _thanked.add(item.id);
+      item.thanksCount++;
+      _myPoints += 2;
+    });
+    _snack('Topluluk teşekkürü eklendi (+2 puan).');
+  }
+
+  Future<void> _openResolutionSheet(IssueItem item) async {
+    final res = await showModalBottomSheet<ResolutionSubmission>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ResolutionSheet(item: item, isAdmin: _admin),
+    );
+    if (res == null) return;
+    setState(() {
+      item.resolvedImagePath = res.imagePath;
+      item.resolvedGpsVerified = res.gpsVerified;
+      item.resolvedImageCheckStatus = res.imageCheckStatus;
+      item.resolvedImageFindings = List<String>.from(res.imageFindings);
+      item.resolvedNote = res.note;
+      item.resolvedByAlias = _currentAlias;
+      if (_admin) {
+        item.status = 'resolved';
+        item.resolvedPending = false;
+        item.resolvedAt = DateTime.now();
+      } else {
+        item.resolvedPending = true;
+      }
+    });
+    _snack(_admin
+        ? '${item.code} çözüm fotoğrafıyla kapatıldı. Topluluk Teşekkür Rozeti aktif.'
+        : 'Çözüm fotoğrafı yönetici kontrolüne gönderildi.');
+  }
+
   void _approveByAdmin(IssueItem item) {
     final bonus = (item.liveCamera && item.gpsVerified && !item.imageSuspicious) ? 10 : 0;
     setState(() {
@@ -593,138 +637,214 @@ class _MainScreenState extends State<MainScreen> {
     _snack('Yönetici onayından geçti ve yayına alındı (+${25 + bonus} puan${bonus > 0 ? ', Anlık Kamera + GPS bonusu dahil' : ''}).');
   }
 
+  void _approveResolutionByAdmin(IssueItem item) {
+    setState(() {
+      item.status = 'resolved';
+      item.resolvedPending = false;
+      item.resolvedAt = DateTime.now();
+      if (item.resolvedByAlias == _currentAlias) _myPoints += 15;
+    });
+    _snack('${item.code} çözüldü olarak onaylandı. Topluluk Teşekkür Rozeti açıldı.');
+  }
+
+  void _rejectResolutionByAdmin(IssueItem item) {
+    setState(() {
+      item.resolvedImagePath = null;
+      item.resolvedImageUrl = null;
+      item.resolvedPending = false;
+      item.resolvedByAlias = null;
+      item.resolvedGpsVerified = false;
+      item.resolvedImageCheckStatus = '';
+      item.resolvedImageFindings = [];
+      item.resolvedNote = null;
+    });
+    _snack('Çözüm fotoğrafı reddedildi, kayıt önceki durumunda kaldı.');
+  }
+
   void _openAudit(IssueItem item) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Denetim Dosyası • ${item.code}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
-            const Divider(),
-            Text('Tür: ${item.kind == 'request' ? 'Kamusal İstek / Öneri' : 'Sorun Bildirimi'}', style: const TextStyle(fontSize: 12)),
-            Text('Dijital Mühür: ${item.seal}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            Text('Zaman Damgası: ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 12)),
-            Text('Bildiren (Açık Nick): ${item.alias}', style: const TextStyle(fontSize: 12)),
-            if (_admin && item.privateContact != null)
-              Text(
-                'Özel İletişim (Yalnızca Yönetici): ${item.privateContact}',
-                style: TextStyle(fontSize: 11.5, color: Colors.brown.shade900, fontWeight: FontWeight.w600),
-              ),
-            Text('Kurum / İlçe: ${item.institution} (${item.district})', style: const TextStyle(fontSize: 12)),
-            Text('KVKK Gizlilik: Kişisel veriler ve ${item.blurZones.length} görsel alan korumalı', style: const TextStyle(fontSize: 12)),
-            Text(
-              'Kanıt Durumu: ${item.liveCamera ? 'Anlık Kamera' : 'Görsel Yok/Diğer'} • ${item.gpsVerified ? 'GPS Eşleşti${item.gpsAccuracy != null ? ' (±${item.gpsAccuracy!.round()} m)' : ''}' : 'GPS Eşleşmedi'}',
-              style: const TextStyle(fontSize: 12),
-            ),
-            Text('Sorumluluk Onayı: ${item.legalAccepted ? 'Doğruluk ve hukuki sorumluluk onaylandı' : 'Belirtilmedi'}', style: const TextStyle(fontSize: 12)),
-            Text(
-              'Görsel Gerçeklik Kontrolü: ${item.imageCheckStatus}',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: item.imageSuspicious ? Colors.orange.shade900 : kDeepForest),
-            ),
-            if (_admin && item.imageFindings.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text('Bulgu: ${item.imageFindings.join(' • ')}', style: const TextStyle(fontSize: 11, color: Colors.red)),
-              ),
-            const SizedBox(height: 10),
-            if (_siteBaseUrl().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _openExternalUrl(_siteIssueUrl(item));
-                  },
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const Text('Web Sayfasında Aç'),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Denetim Dosyası • ${item.code}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
+              const Divider(),
+              Text('Tür: ${item.kind == 'request' ? 'Kamusal İstek / Öneri' : 'Sorun Bildirimi'}', style: const TextStyle(fontSize: 12)),
+              Text('Kayıt Doğrulama Özeti: ${item.seal}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              Text('Tarih Bilgisi: ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 12)),
+              Text('Bildiren (Açık Nick): ${item.alias}', style: const TextStyle(fontSize: 12)),
+              if (_admin && item.privateContact != null)
+                Text(
+                  'Özel İletişim (Yalnızca Yönetici): ${item.privateContact}',
+                  style: TextStyle(fontSize: 11.5, color: Colors.brown.shade900, fontWeight: FontWeight.w600),
                 ),
+              Text('Kurum / İlçe: ${item.institution} (${item.district})', style: const TextStyle(fontSize: 12)),
+              Text('KVKK Gizlilik: Kişisel veriler ve ${item.blurZones.length} görsel alan korumalı', style: const TextStyle(fontSize: 12)),
+              Text(
+                'Kanıt Durumu: ${item.liveCamera ? 'Anlık Kamera' : 'Görsel Yok/Diğer'} • ${item.gpsVerified ? 'GPS Eşleşti${item.gpsAccuracy != null ? ' (±${item.gpsAccuracy!.round()} m)' : ''}' : 'GPS Eşleşmedi'}',
+                style: const TextStyle(fontSize: 12),
               ),
-            if (_admin && !item.adminApproved)
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() => _issues.removeWhere((x) => x.id == item.id));
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Reddet', style: TextStyle(color: Colors.red)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _approveByAdmin(item);
-                      },
-                      child: const Text('İzin Ver ve Yayınla'),
-                    ),
-                  ),
-                ],
-              )
-            else if (_admin && item.adminApproved)
-              Wrap(
-                spacing: 8,
-                children: [
-                  ActionChip(
-                    label: const Text('İşlemde'),
+              Text('Sorumluluk Onayı: ${item.legalAccepted ? 'Doğruluk ve hukuki sorumluluk onaylandı' : 'Belirtilmedi'}', style: const TextStyle(fontSize: 12)),
+              Text(
+                'Görsel Gerçeklik Kontrolü: ${item.imageCheckStatus}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: item.imageSuspicious ? Colors.orange.shade900 : kDeepForest),
+              ),
+              if (item.resolvedAt != null)
+                Text('Çözüm Tarihi: ${fmtDate(item.resolvedAt!)} • Topluluk Teşekkürü: ${item.thanksCount}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF15803D))),
+              if (item.resolvedNote != null && item.resolvedNote!.isNotEmpty)
+                Text('Çözüm Notu: ${item.resolvedNote}', style: const TextStyle(fontSize: 12)),
+              if (_admin && item.imageFindings.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text('Bulgu: ${item.imageFindings.join(' • ')}', style: const TextStyle(fontSize: 11, color: Colors.red)),
+                ),
+              const SizedBox(height: 10),
+              if (_siteBaseUrl().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton.icon(
                     onPressed: () {
-                      setState(() => item.status = 'in_progress');
                       Navigator.pop(ctx);
+                      _openExternalUrl(_siteIssueUrl(item));
                     },
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('Web Sayfasında Aç'),
                   ),
-                  ActionChip(
-                    label: const Text('Çözümlendi'),
-                    onPressed: () {
-                      setState(() => item.status = 'resolved');
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                  if (item.kind == 'issue')
+                ),
+              if (_admin && !item.adminApproved)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() => _issues.removeWhere((x) => x.id == item.id));
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Reddet', style: TextStyle(color: Colors.red)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _approveByAdmin(item);
+                        },
+                        child: const Text('İzin Ver ve Yayınla'),
+                      ),
+                    ),
+                  ],
+                )
+              else if (_admin && item.resolvedPending)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _rejectResolutionByAdmin(item);
+                        },
+                        child: const Text('Çözümü Reddet', style: TextStyle(color: Colors.red)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _approveResolutionByAdmin(item);
+                        },
+                        child: const Text('Çözüldü Onayla'),
+                      ),
+                    ),
+                  ],
+                )
+              else if (_admin && item.adminApproved)
+                Wrap(
+                  spacing: 8,
+                  children: [
                     ActionChip(
-                      label: const Text('Cevapsız'),
+                      label: const Text('İşlemde'),
                       onPressed: () {
-                        setState(() => item.status = 'open');
+                        setState(() => item.status = 'in_progress');
                         Navigator.pop(ctx);
                       },
                     ),
-                ],
-              )
-            else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
+                    ActionChip(
+                      label: const Text('Çözüldü Fotoğrafı Ekle'),
                       onPressed: () {
-                        setState(() => _hidden.add(item.id));
                         Navigator.pop(ctx);
-                        _snack('İçerik raporlandı ve gizlendi.');
+                        _openResolutionSheet(item);
                       },
-                      child: const Text('Raporla / Gizle', style: TextStyle(color: Colors.orange)),
+                    ),
+                    ActionChip(
+                      label: const Text('Çözümlendi'),
+                      onPressed: () {
+                        setState(() {
+                          item.status = 'resolved';
+                          item.resolvedAt ??= DateTime.now();
+                        });
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                    if (item.kind == 'issue')
+                      ActionChip(
+                        label: const Text('Cevapsız'),
+                        onPressed: () {
+                          setState(() => item.status = 'open');
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                  ],
+                )
+              else ...[
+                if (item.adminApproved && item.status != 'resolved' && !item.resolvedPending)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _openResolutionSheet(item);
+                      },
+                      icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+                      label: const Text('Çözüldü Bildir (Sonrası Fotoğrafı)'),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() => _blocked.add(item.alias));
-                        Navigator.pop(ctx);
-                        _snack('Kullanıcı engellendi.');
-                      },
-                      child: const Text('Engelle', style: TextStyle(color: Colors.red)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() => _hidden.add(item.id));
+                          Navigator.pop(ctx);
+                          _snack('İçerik raporlandı ve gizlendi.');
+                        },
+                        child: const Text('Raporla / Gizle', style: TextStyle(color: Colors.orange)),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          setState(() => _blocked.add(item.alias));
+                          Navigator.pop(ctx);
+                          _snack('Kullanıcı engellendi.');
+                        },
+                        child: const Text('Engelle', style: TextStyle(color: Colors.red)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -747,20 +867,79 @@ class _MainScreenState extends State<MainScreen> {
         onAddInst: _addInstDialog,
       ),
     );
-    if (res == null) return;
-    final dup = _issues.any((e) =>
+    if (res == null || !mounted) return;
+
+    final exactSameUser = _issues.any((e) =>
         e.reporterId == _userId &&
         e.kind == res.kind &&
         e.district == res.district &&
         e.category == res.category &&
-        e.description.toLowerCase() == res.description.toLowerCase() &&
+        normalizeTurkish(e.description) == normalizeTurkish(res.description) &&
         e.status != 'resolved');
-    if (dup) {
+    if (exactSameUser) {
       _snack('Aynı içerik için mükerrer kayıt oluşturulamaz.');
       return;
     }
+
+    final match = findLikelyDuplicate(candidate: res, existing: _issues);
+    if (match != null && mounted) {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Benzer Kayıt Bulundu'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(match.reason, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Text(
+                  '${match.item.code} • ${match.item.district}\n${_admin ? match.item.description : sanitizeText(match.item.description)}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Tekrara düşmek yerine mevcut kaydı destekleyip (+5 puan) önceliğini artırabilirsiniz.',
+                style: TextStyle(fontSize: 11.5, color: Colors.black54),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Vazgeç')),
+            OutlinedButton(onPressed: () => Navigator.pop(ctx, 'send'), child: const Text('Yine de Gönder')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'support'), child: const Text('Mevcudu Onayla')),
+          ],
+        ),
+      );
+      if (!mounted || action == 'cancel' || action == null) return;
+      if (action == 'support') {
+        if (_confirmed.contains(match.item.id)) {
+          _snack('${match.item.code} kaydına daha önce onay verdiniz.');
+        } else {
+          setState(() {
+            _confirmed.add(match.item.id);
+            match.item.confirms++;
+            _myPoints += 5;
+            if (match.item.kind == 'issue' && match.item.status == 'pending_community' && match.item.confirms >= 3) {
+              match.item.status = 'open';
+            }
+          });
+          _snack('${match.item.code} desteklendi (+5 puan). Tekrar kayıt oluşturulmadı.');
+        }
+        return;
+      }
+    }
+
     setState(() => _issues.insert(0, res));
-    _snack('${res.code} mühürlendi (${res.seal}). Yönetici kontrolünden sonra yayınlanacaktır.');
+    _snack('${res.code} kaydedildi (${res.seal}). Yönetici kontrolünden sonra yayınlanacaktır.');
   }
 
   void _openDiscover() {
@@ -850,7 +1029,9 @@ class _MainScreenState extends State<MainScreen> {
         (e.endsWith('.bel.tr') || e.endsWith('.gov.tr') ? 20 : 0) +
         (keyRe.hasMatch(e) ? 15 : 0) -
         (e.endsWith('.kep.tr') ? 5 : 0);
-    return found.toList()..sort((a, b) => score(b).compareTo(score(a)));
+    final sorted = found.toList();
+    sorted.sort((a, b) => score(b).compareTo(score(a)));
+    return sorted;
   }
 
   Future<List<String>> _scanEmailsFromSite(Uri baseUri) async {
@@ -1225,6 +1406,8 @@ class _MainScreenState extends State<MainScreen> {
               : DateTime.now().difference(created).inDays;
           final approved = entry['adminApproved'] == true;
           final ev = entry['evidence'] is Map ? entry['evidence'] as Map : null;
+          final resImgRaw = entry['resolvedImageUrl']?.toString().trim();
+          final resNoteRaw = entry['resolvedNote']?.toString().trim();
           final idx = _issues.indexWhere((x) => x.code == code || x.id == id);
           final prev = idx >= 0 ? _issues[idx] : null;
           final item = IssueItem(
@@ -1255,6 +1438,12 @@ class _MainScreenState extends State<MainScreen> {
             gpsVerified: ev?['gpsMatched'] == true,
             gpsAccuracy: parseCoord(ev?['gpsAccuracyMeters']),
             legalAccepted: entry['legalAccepted'] != false,
+            resolvedImagePath: prev?.resolvedImagePath,
+            resolvedImageUrl: (resImgRaw != null && resImgRaw.isNotEmpty) ? resImgRaw : prev?.resolvedImageUrl,
+            resolvedAt: DateTime.tryParse(entry['resolvedAt']?.toString() ?? '') ?? prev?.resolvedAt,
+            resolvedPending: prev?.resolvedPending ?? false,
+            resolvedNote: (resNoteRaw != null && resNoteRaw.isNotEmpty) ? resNoteRaw : prev?.resolvedNote,
+            thanksCount: entry['thanksCount'] is num ? (entry['thanksCount'] as num).toInt() : (prev?.thanksCount ?? 0),
           );
           if (idx >= 0) {
             if (!prev!.adminApproved || approved) _issues[idx] = item;
@@ -1355,7 +1544,7 @@ class _MainScreenState extends State<MainScreen> {
       );
 
   Color _statusColor(IssueItem item) {
-    if (!item.adminApproved) return const Color(0xFF6B21A8);
+    if (!item.adminApproved || (item.resolvedPending && _admin)) return const Color(0xFF6B21A8);
     if (item.kind == 'request') return kRequestTeal;
     if (item.status == 'open') return const Color(0xFFDC2626);
     if (item.status == 'in_progress') return const Color(0xFFEA580C);
@@ -1365,6 +1554,7 @@ class _MainScreenState extends State<MainScreen> {
 
   String _statusLabel(IssueItem item) {
     if (!item.adminApproved) return 'Yönetici Kontrolü Bekliyor';
+    if (item.resolvedPending && _admin) return 'Çözüm Fotoğrafı Onayı Bekliyor';
     if (item.kind == 'request') {
       if (item.status == 'resolved') return 'İSTEK • Tamamlandı';
       if (item.status == 'in_progress') return 'İSTEK • Değerlendiriliyor';
@@ -1399,7 +1589,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pendingCount = _issues.where((e) => !e.adminApproved).length;
+    final pendingCount = _issues.where((e) => !e.adminApproved || e.resolvedPending).length;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
@@ -1542,7 +1732,7 @@ class _MainScreenState extends State<MainScreen> {
             color: Colors.amber.shade100,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
             child: Text(
-              'Yönetici Modu: Kontrol bekleyen $pendingCount kayıt var • İlçe kilidi açık.',
+              'Yönetici Modu: Kontrol bekleyen $pendingCount kayıt/çözüm var • İlçe kilidi açık.',
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.brown.shade900),
             ),
           ),
@@ -1717,7 +1907,7 @@ class _MainScreenState extends State<MainScreen> {
         ? Image.file(File(item.imagePath!), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _emptyThumb(item, size))
         : Image.network(item.imageUrl!.trim(), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _emptyThumb(item, size));
     return GestureDetector(
-      onTap: () => _openImagePreview(item),
+      onTap: () => _openImagePreview(title: 'Önce • ${item.code}', filePath: item.imagePath, url: item.imageUrl, blurItem: item),
       child: Container(
         width: size,
         height: size,
@@ -1728,9 +1918,44 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  void _openImagePreview(IssueItem item) {
-    final hasFile = item.imagePath != null && File(item.imagePath!).existsSync();
-    final hasUrl = item.imageUrl != null && item.imageUrl!.trim().startsWith('http');
+  Widget _buildResolvedThumb(IssueItem item, {double width = 100, double height = 66}) {
+    final hasFile = item.resolvedImagePath != null && File(item.resolvedImagePath!).existsSync();
+    final hasUrl = item.resolvedImageUrl != null && item.resolvedImageUrl!.trim().startsWith('http');
+    if (!hasFile && !hasUrl) return const SizedBox.shrink();
+    final Widget img = hasFile
+        ? Image.file(File(item.resolvedImagePath!), width: width, height: height, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+        : Image.network(item.resolvedImageUrl!.trim(), width: width, height: height, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    return GestureDetector(
+      onTap: () => _openImagePreview(title: 'Çözüm Sonrası • ${item.code}', filePath: item.resolvedImagePath, url: item.resolvedImageUrl),
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF16A34A), width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            img,
+            Positioned(
+              left: 4,
+              bottom: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: const Color(0xDD15803D), borderRadius: BorderRadius.circular(4)),
+                child: const Text('SONRA', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openImagePreview({required String title, String? filePath, String? url, IssueItem? blurItem}) {
+    final hasFile = filePath != null && File(filePath).existsSync();
+    final hasUrl = url != null && url.trim().startsWith('http');
     if (!hasFile && !hasUrl) return;
     showDialog(
       context: context,
@@ -1745,7 +1970,7 @@ class _MainScreenState extends State<MainScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(left: 14),
-                  child: Text('Bildirim Resmi • ${item.code}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                  child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
                 IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(ctx)),
               ],
@@ -1757,9 +1982,9 @@ class _MainScreenState extends State<MainScreen> {
                   final w = c.maxWidth;
                   const h = 320.0;
                   final Widget img = hasFile
-                      ? Image.file(File(item.imagePath!), width: w, height: h, fit: BoxFit.cover)
-                      : Image.network(item.imageUrl!.trim(), width: w, height: h, fit: BoxFit.cover);
-                  return Stack(children: [img, ..._blurOverlays(item, w, h)]);
+                      ? Image.file(File(filePath!), width: w, height: h, fit: BoxFit.cover)
+                      : Image.network(url!.trim(), width: w, height: h, fit: BoxFit.cover);
+                  return Stack(children: [img, if (blurItem != null) ..._blurOverlays(blurItem, w, h)]);
                 },
               ),
             ),
@@ -1775,7 +2000,11 @@ class _MainScreenState extends State<MainScreen> {
     final label = _statusLabel(item);
     final text = _admin ? item.description : sanitizeText(item.description);
     final done = _confirmed.contains(item.id);
+    final thanked = _thanked.contains(item.id);
     final hasAv = item.avatarPath != null && File(item.avatarPath!).existsSync();
+    final hasResolvedPhoto = (item.resolvedImagePath != null && File(item.resolvedImagePath!).existsSync()) ||
+        (item.resolvedImageUrl != null && item.resolvedImageUrl!.trim().startsWith('http'));
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       color: Colors.white,
@@ -1858,6 +2087,54 @@ class _MainScreenState extends State<MainScreen> {
                       label: Text(item.imageCheckStatus, style: TextStyle(fontSize: 10, color: Colors.orange.shade900, fontWeight: FontWeight.bold)),
                     ),
                   ),
+                if (item.status == 'resolved' || (_admin && item.resolvedPending)) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: item.resolvedPending ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: item.resolvedPending ? Colors.amber.shade700 : const Color(0xFF16A34A)),
+                    ),
+                    child: Row(
+                      children: [
+                        if (hasResolvedPhoto) ...[
+                          _buildResolvedThumb(item),
+                          const SizedBox(width: 8),
+                        ] else ...[
+                          Icon(
+                            item.resolvedPending ? Icons.hourglass_top : Icons.volunteer_activism,
+                            color: item.resolvedPending ? Colors.orange.shade800 : const Color(0xFF15803D),
+                            size: 26,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.resolvedPending ? 'Çözüm Fotoğrafı Onayı Bekliyor' : 'Çözüldü • Topluluk Teşekkür Rozeti',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: item.resolvedPending ? Colors.orange.shade900 : const Color(0xFF14532D),
+                                ),
+                              ),
+                              if (item.resolvedNote != null && item.resolvedNote!.isNotEmpty)
+                                Text(item.resolvedNote!, style: const TextStyle(fontSize: 11)),
+                              if (!item.resolvedPending)
+                                Text(
+                                  '${item.thanksCount} vatandaş teşekkür etti',
+                                  style: TextStyle(fontSize: 10.5, color: Colors.grey.shade700),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 InkWell(
                   onTap: () => _openAudit(item),
@@ -1902,37 +2179,91 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                     ],
                   )
-                else
+                else if (_admin && item.resolvedPending)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Row(
-                          children: [
-                            if (hasAv) ...[
-                              CircleAvatar(
-                                radius: 10,
-                                backgroundImage: FileImage(File(item.avatarPath!)),
-                                onBackgroundImageError: (_, __) {},
-                              ),
-                              const SizedBox(width: 5),
-                            ],
-                            Flexible(
-                              child: Text(
-                                '${item.alias} • ${item.district}',
-                                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
+                        child: OutlinedButton(
+                          onPressed: () => _rejectResolutionByAdmin(item),
+                          child: const Text('Çözümü Reddet', style: TextStyle(color: Colors.red)),
                         ),
                       ),
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
-                        onPressed: () => _confirmIssue(item),
-                        icon: Icon(done ? Icons.verified : Icons.verified_outlined, size: 16),
-                        label: Text(done ? 'Onaylandı (${item.confirms})' : 'Onayla (${item.confirms})'),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => _approveResolutionByAdmin(item),
+                          child: const Text('Çözüldü Onayla'),
+                        ),
                       ),
+                    ],
+                  )
+                else
+                  Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                if (hasAv) ...[
+                                  CircleAvatar(
+                                    radius: 10,
+                                    backgroundImage: FileImage(File(item.avatarPath!)),
+                                    onBackgroundImageError: (_, __) {},
+                                  ),
+                                  const SizedBox(width: 5),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    '${item.alias} • ${item.district}',
+                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (item.status == 'resolved')
+                            FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFDCFCE7),
+                                foregroundColor: const Color(0xFF14532D),
+                              ),
+                              onPressed: () => _thankResolved(item),
+                              icon: Icon(thanked ? Icons.favorite : Icons.volunteer_activism, size: 16),
+                              label: Text(thanked ? 'Teşekkür Edildi (${item.thanksCount})' : 'Teşekkür Et (${item.thanksCount})'),
+                            )
+                          else
+                            FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
+                              onPressed: () => _confirmIssue(item),
+                              icon: Icon(done ? Icons.verified : Icons.verified_outlined, size: 16),
+                              label: Text(done ? 'Onaylandı (${item.confirms})' : 'Onayla (${item.confirms})'),
+                            ),
+                        ],
+                      ),
+                      if (item.status != 'resolved' && item.adminApproved && !item.resolvedPending)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                            onPressed: () => _openResolutionSheet(item),
+                            icon: const Icon(Icons.add_a_photo_outlined, size: 15),
+                            label: const Text('Çözüldü Bildir', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                          ),
+                        )
+                      else if (item.resolvedPending && !_admin)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              'Çözüm fotoğrafı yönetici kontrolünde',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
               ],
@@ -2212,6 +2543,10 @@ class _MainScreenState extends State<MainScreen> {
               final email = _emailFor(inst.name);
               final webUrl = _webUrlFor(inst.name);
               final isBusy = _fetchingInstName == inst.name;
+              final instThanks = _issues
+                  .where((x) => x.institution == inst.name && x.status == 'resolved')
+                  .fold(0, (sum, x) => sum + x.thanksCount);
+
               return Card(
                 color: focused ? const Color(0xFFD1FAE5) : Colors.white,
                 shape: RoundedRectangleBorder(
@@ -2233,6 +2568,11 @@ class _MainScreenState extends State<MainScreen> {
                               children: [
                                 Text(inst.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                                 Text('${inst.area} • Ort: ${inst.avg}', style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                                if (instThanks > 0)
+                                  Text(
+                                    'Topluluk Teşekkürü: $instThanks',
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                  ),
                               ],
                             ),
                           ),
@@ -2355,7 +2695,7 @@ class _MainScreenState extends State<MainScreen> {
       {'name': 'Misafir #9104', 'pts': 65, 'mode': AccountMode.guest},
     ];
     leaders.sort((a, b) => (b['pts'] as int).compareTo(a['pts'] as int));
-    
+
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
