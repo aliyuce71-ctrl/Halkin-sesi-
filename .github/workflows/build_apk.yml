@@ -39,17 +39,74 @@ jobs:
           mkdir -p ~/.gradle/init.d
           printf 'gradle.beforeSettings{s->s.pluginManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};gradlePluginPortal();google();mavenCentral()};try{s.dependencyResolutionManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\ngradle.beforeProject{p->try{p.buildscript.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){};try{p.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\n' > ~/.gradle/init.d/mirror.gradle
 
+      - name: Dosyalari Kontrol Et
+        run: |
+          for f in core.dart campaign_page.dart create_sheet.dart main.dart; do
+            if [ ! -f "lib/$f" ]; then
+              echo "EKSIK DOSYA: lib/$f"
+              exit 1
+            fi
+            echo "BULUNDU: lib/$f"
+          done
+
       - name: Temiz Klasorde Proje Olustur ve Derle
         run: |
           rm -rf /tmp/mavigoz_build
           flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
-          cp lib/main.dart /tmp/mavigoz_build/lib/main.dart
+          cp lib/*.dart /tmp/mavigoz_build/lib/
           cd /tmp/mavigoz_build
           flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0"
-          python3 -c 'import pathlib; p=pathlib.Path("android/app/src/main/AndroidManifest.xml"); t=p.read_text(); ins="<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.CAMERA\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\"/>\n    <uses-permission android:name=\"android.permission.USE_BIOMETRIC\"/>\n    <queries>\n        <intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent>\n        <intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"http\"/></intent>\n        <intent><action android:name=\"android.intent.action.SENDTO\"/><data android:scheme=\"mailto\"/></intent>\n    </queries>\n    <application"; t=t.replace("<application",ins,1) if "android.permission.CAMERA" not in t else t; t=t.replace("android:label=\"mavigoz\"","android:label=\"maviGÖZ\""); p.write_text(t)'
-          python3 -c 'import pathlib; [p.write_text(p.read_text().replace("io.flutter.embedding.android.FlutterActivity","io.flutter.embedding.android.FlutterFragmentActivity").replace("FlutterActivity()","FlutterFragmentActivity()")) for p in pathlib.Path("android/app/src/main/kotlin").rglob("MainActivity.kt")]'
-          python3 -c 'import pathlib; [p.write_text(p.read_text().replace("android {","android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n",1)) for p in [pathlib.Path("android/app/build.gradle.kts")] if p.exists() and "checkReleaseBuilds" not in p.read_text()]'
-          python3 -c 'import pathlib; [p.write_text(p.read_text().replace("android {","android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n",1)) for p in [pathlib.Path("android/app/build.gradle")] if p.exists() and "checkReleaseBuilds" not in p.read_text()]'
+          python3 - <<'PY'
+          import pathlib
+          manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          t = manifest.read_text(encoding="utf-8")
+          perms = [
+              "android.permission.INTERNET",
+              "android.permission.CAMERA",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.USE_BIOMETRIC",
+              "android.permission.USE_FINGERPRINT",
+          ]
+          missing = [f'    <uses-permission android:name="{p}"/>' for p in perms if p not in t]
+          extra = ""
+          if missing:
+              extra += "\n".join(missing) + "\n"
+          if "<queries>" not in t:
+              extra += (
+                  "    <queries>\n"
+                  '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>\n'
+                  '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="http"/></intent>\n'
+                  '        <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="mailto"/></intent>\n'
+                  "    </queries>\n"
+              )
+          if extra:
+              t = t.replace("<application", extra + "    <application", 1)
+          t = t.replace('android:label="mavigoz"', 'android:label="maviGÖZ"')
+          manifest.write_text(t, encoding="utf-8")
+          for ma in pathlib.Path("android/app/src/main").rglob("MainActivity.*"):
+              mt = ma.read_text(encoding="utf-8")
+              mt = mt.replace(
+                  "io.flutter.embedding.android.FlutterActivity",
+                  "io.flutter.embedding.android.FlutterFragmentActivity",
+              )
+              mt = mt.replace("FlutterActivity()", "FlutterFragmentActivity()")
+              mt = mt.replace("extends FlutterActivity", "extends FlutterFragmentActivity")
+              ma.write_text(mt, encoding="utf-8")
+          for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              gp = pathlib.Path(name)
+              if not gp.exists():
+                  continue
+              gt = gp.read_text(encoding="utf-8")
+              if "checkReleaseBuilds" in gt:
+                  continue
+              if name.endswith(".kts"):
+                  blk = "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
+              else:
+                  blk = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError = false\n    }\n"
+              gp.write_text(gt.replace("android {", blk, 1), encoding="utf-8")
+          PY
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib
           flutter build apk --release || (sleep 15 && flutter build apk --release)
 
       - name: APK Dosyasini Indirmeye Hazirla
@@ -57,4 +114,3 @@ jobs:
         with:
           name: mavigoz-apk
           path: /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk
-          
