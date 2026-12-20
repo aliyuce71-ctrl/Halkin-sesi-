@@ -57,22 +57,17 @@ jobs:
           flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
           cp lib/*.dart /tmp/mavigoz_build/lib/
 
-          ICON_SRC="assets/icon/mavigoz_logo.png"
-          ICON_DST="/tmp/mavigoz_build/assets/icon/mavigoz_logo.png"
           mkdir -p /tmp/mavigoz_build/assets/icon
           rm -f /tmp/skip_icons
 
-          if [ -f "$ICON_SRC" ]; then
-            cp "$ICON_SRC" "$ICON_DST"
-            python3 - <<'PY'
+          python3 - <<'PY'
           import pathlib, subprocess
 
           src = pathlib.Path("assets/icon/mavigoz_logo.png")
           dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
 
-          head = src.read_bytes()[:128]
-          if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
-              print("UYARI: mavigoz_logo.png gecerli bir gorsel degil (LFS/HTML/JSON).")
+          if not src.exists():
+              print("UYARI: assets/icon/mavigoz_logo.png bulunamadi.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
               raise SystemExit(0)
 
@@ -81,7 +76,7 @@ jobs:
               from PIL import Image
               im = Image.open(src).convert("RGBA")
               im.save(dst, format="PNG")
-              print("PIL ile PNG'ye cevrildi:", im.size, im.mode)
+              print("PNG hazirlandi (PIL):", im.size, im.mode)
               converted = True
           except Exception as e:
               print("PIL acamadi:", e)
@@ -93,20 +88,16 @@ jobs:
               ):
                   try:
                       subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                      print("Donusturuldu:", cmd[0])
+                      print("PNG hazirlandi:", cmd[0])
                       converted = True
                       break
                   except Exception:
                       pass
 
           if not converted:
-              print("UYARI: Gorsel cozulemedi, ikon uretimi atlanacak.")
+              print("UYARI: Gorsel gecerli PNG'ye cevrilemedi, ikon adimi atlanacak.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
           PY
-          else
-            echo "UYARI: $ICON_SRC bulunamadi, ikon uretimi atlanacak."
-            echo "1" > /tmp/skip_icons
-          fi
 
           cd /tmp/mavigoz_build
           flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
@@ -133,7 +124,7 @@ jobs:
             adaptive_icon_foreground: "assets/icon/mavigoz_logo.png"
             adaptive_icon_foreground_inset: 0
           EOF
-            dart run flutter_launcher_icons || echo "UYARI: flutter_launcher_icons basarisiz, derlemeye devam ediliyor."
+            dart run flutter_launcher_icons
           fi
 
           python3 - <<'PY'
@@ -172,6 +163,7 @@ jobs:
               t = t.replace("<application", extra + "    <application", 1)
           t = t.replace('android:label="mavigoz"', 'android:label="maviGÖZ"')
           manifest.write_text(t, encoding="utf-8")
+
           for ma in pathlib.Path("android/app/src/main").rglob("MainActivity.*"):
               mt = ma.read_text(encoding="utf-8")
               mt = mt.replace(
@@ -181,6 +173,7 @@ jobs:
               mt = mt.replace("FlutterActivity()", "FlutterFragmentActivity()")
               mt = mt.replace("extends FlutterActivity", "extends FlutterFragmentActivity")
               ma.write_text(mt, encoding="utf-8")
+
           for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
               gp = pathlib.Path(name)
               if not gp.exists():
@@ -194,6 +187,7 @@ jobs:
                   blk = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
               gp.write_text(gt.replace("android {", blk, 1), encoding="utf-8")
           PY
+
           mkdir -p /tmp/mavigoz_build/debug_info
           flutter analyze --no-fatal-infos --no-fatal-warnings lib
           flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info || (sleep 15 && flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info)
