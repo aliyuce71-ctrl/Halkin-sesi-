@@ -124,7 +124,7 @@ jobs:
             adaptive_icon_foreground: "assets/icon/mavigoz_logo.png"
             adaptive_icon_foreground_inset: 0
           EOF
-            dart run flutter_launcher_icons
+            test -f /tmp/mavigoz_build/assets/icon/mavigoz_logo.png && file /tmp/mavigoz_build/assets/icon/mavigoz_logo.png dart run flutter_launcher_icons
             ls -la android/app/src/main/res/mipmap-xxxhdpi/
             ls -la android/app/src/main/res/mipmap-anydpi-v26/ || true
             unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "mipmap|ic_launcher" || true
