@@ -70,7 +70,6 @@ jobs:
           src = pathlib.Path("assets/icon/mavigoz_logo.png")
           dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
 
-          # Dosya basini kontrol et (HTML / LFS pointer yakalamak icin)
           head = src.read_bytes()[:128]
           if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
               print("UYARI: mavigoz_logo.png gecerli bir gorsel degil (LFS/HTML/JSON).")
