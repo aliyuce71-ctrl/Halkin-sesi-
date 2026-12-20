@@ -123,6 +123,7 @@ jobs:
             adaptive_icon_background: "#064E3B"
             adaptive_icon_foreground: "assets/icon/mavigoz_logo.png"
             adaptive_icon_foreground_inset: 0
+            min_sdk_android: 21
           EOF
             test -f /tmp/mavigoz_build/assets/icon/mavigoz_logo.png && file /tmp/mavigoz_build/assets/icon/mavigoz_logo.png dart run flutter_launcher_icons
             ls -la android/app/src/main/res/mipmap-xxxhdpi/
