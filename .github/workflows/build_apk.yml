@@ -125,6 +125,8 @@ jobs:
             adaptive_icon_foreground_inset: 0
           EOF
             dart run flutter_launcher_icons
+          ls -la android/app/src/main/res/mipmap-xxxhdpi/
+          ls -la android/app/src/main/res/mipmap-anydpi-v26/ || true
           fi
 
           python3 - <<'PY'
