@@ -11,6 +11,8 @@ jobs:
     steps:
       - name: Kodlari Cek
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
       - name: Java 17 Kur
         uses: actions/setup-java@v5
@@ -54,12 +56,64 @@ jobs:
           rm -rf /tmp/mavigoz_build
           flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
           cp lib/*.dart /tmp/mavigoz_build/lib/
+
+          ICON_SRC="assets/icon/mavigoz_logo.png"
+          ICON_DST="/tmp/mavigoz_build/assets/icon/mavigoz_logo.png"
           mkdir -p /tmp/mavigoz_build/assets/icon
-          cp assets/icon/mavigoz_logo.png /tmp/mavigoz_build/assets/icon/mavigoz_logo.png
+          rm -f /tmp/skip_icons
+
+          if [ -f "$ICON_SRC" ]; then
+            cp "$ICON_SRC" "$ICON_DST"
+            python3 - <<'PY'
+          import pathlib, subprocess
+
+          src = pathlib.Path("assets/icon/mavigoz_logo.png")
+          dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
+
+          # Dosya basini kontrol et (HTML / LFS pointer yakalamak icin)
+          head = src.read_bytes()[:128]
+          if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
+              print("UYARI: mavigoz_logo.png gecerli bir gorsel degil (LFS/HTML/JSON).")
+              pathlib.Path("/tmp/skip_icons").write_text("1")
+              raise SystemExit(0)
+
+          converted = False
+          try:
+              from PIL import Image
+              im = Image.open(src).convert("RGBA")
+              im.save(dst, format="PNG")
+              print("PIL ile PNG'ye cevrildi:", im.size, im.mode)
+              converted = True
+          except Exception as e:
+              print("PIL acamadi:", e)
+
+          if not converted:
+              for cmd in (
+                  ["ffmpeg", "-y", "-i", str(src), str(dst)],
+                  ["convert", str(src), str(dst)],
+              ):
+                  try:
+                      subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                      print("Donusturuldu:", cmd[0])
+                      converted = True
+                      break
+                  except Exception:
+                      pass
+
+          if not converted:
+              print("UYARI: Gorsel cozulemedi, ikon uretimi atlanacak.")
+              pathlib.Path("/tmp/skip_icons").write_text("1")
+          PY
+          else
+            echo "UYARI: $ICON_SRC bulunamadi, ikon uretimi atlanacak."
+            echo "1" > /tmp/skip_icons
+          fi
+
           cd /tmp/mavigoz_build
           flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
-          flutter pub add --dev flutter_launcher_icons
-          python3 - <<'PY'
+
+          if [ ! -f /tmp/skip_icons ]; then
+            python3 - <<'PY'
           import pathlib
           pubspec = pathlib.Path("pubspec.yaml")
           pt = pubspec.read_text(encoding="utf-8")
@@ -69,7 +123,9 @@ jobs:
               pt = pt.replace(target, replacement, 1) if target in pt else pt + "\nflutter:\n  assets:\n    - assets/icon/mavigoz_logo.png\n"
               pubspec.write_text(pt, encoding="utf-8")
           PY
-          cat <<'EOF' > flutter_launcher_icons.yaml
+
+            flutter pub add --dev flutter_launcher_icons
+            cat <<'EOF' > flutter_launcher_icons.yaml
           flutter_launcher_icons:
             android: true
             ios: false
@@ -78,9 +134,9 @@ jobs:
             adaptive_icon_foreground: "assets/icon/mavigoz_logo.png"
             adaptive_icon_foreground_inset: 0
           EOF
-          dart run flutter_launcher_icons
-          cd /tmp/mavigoz_build
-          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
+            dart run flutter_launcher_icons || echo "UYARI: flutter_launcher_icons basarisiz, derlemeye devam ediliyor."
+          fi
+
           python3 - <<'PY'
           import pathlib
           manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
