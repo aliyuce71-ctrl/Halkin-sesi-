@@ -54,6 +54,31 @@ jobs:
           rm -rf /tmp/mavigoz_build
           flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
           cp lib/*.dart /tmp/mavigoz_build/lib/
+          mkdir -p /tmp/mavigoz_build/assets/icon
+          cp assets/icon/mavigoz_logo.png /tmp/mavigoz_build/assets/icon/mavigoz_logo.png
+          cd /tmp/mavigoz_build
+          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
+          flutter pub add --dev flutter_launcher_icons
+          python3 - <<'PY'
+          import pathlib
+          pubspec = pathlib.Path("pubspec.yaml")
+          pt = pubspec.read_text(encoding="utf-8")
+          if "assets/icon/mavigoz_logo.png" not in pt:
+              target = "  uses-material-design: true\n"
+              replacement = "  uses-material-design: true\n  assets:\n    - assets/icon/mavigoz_logo.png\n"
+              pt = pt.replace(target, replacement, 1) if target in pt else pt + "\nflutter:\n  assets:\n    - assets/icon/mavigoz_logo.png\n"
+              pubspec.write_text(pt, encoding="utf-8")
+          PY
+          cat <<'EOF' > flutter_launcher_icons.yaml
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/icon/mavigoz_logo.png"
+            adaptive_icon_background: "#064E3B"
+            adaptive_icon_foreground: "assets/icon/mavigoz_logo.png"
+            adaptive_icon_foreground_inset: 0
+          EOF
+          dart run flutter_launcher_icons
           cd /tmp/mavigoz_build
           flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
           python3 - <<'PY'
