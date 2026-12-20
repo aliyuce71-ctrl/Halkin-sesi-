@@ -66,48 +66,7 @@ jobs:
           src = pathlib.Path("assets/icon/mavigoz_logo.png")
           dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
 
-          if not src.exists():import math, pathlib
-
-src = pathlib.Path("assets/icon/mavigoz_logo.png")
-dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
-dst.parent.mkdir(parents=True, exist_ok=True)
-
-if not src.exists():
-    from PIL import Image, ImageDraw
-    size = 1024
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-
-    # Kalkan gövdesi (nane yeşili #A7F3D0 + mavi çerçeve #0284C7)
-    shield = [
-        (512, 110),
-        (830, 235),
-        (775, 595),
-        (512, 915),
-        (249, 595),
-        (194, 235),
-    ]
-    draw.polygon(shield, fill=(167, 243, 208, 255), outline=(2, 132, 199, 255))
-
-    # Kalın dış çerçeve için katmanlı çizim
-    for off in range(1, 24):
-        scale = 1.0 - (off * 0.004)
-        pts = [
-            (512 + (x - 512) * scale, 512 + (y - 512) * scale)
-            for x, y in shield
-        ]
-        draw.line(pts + [pts[0]], fill=(2, 132, 199, 255), width=8)
-
-    # Beyaz göz çerçevesi
-    draw.ellipse((285, 385, 739, 639), fill=(255, 255, 255, 255), outline=(2, 132, 199, 255), width=14)
-    # Mavi iris
-    draw.ellipse((422, 422, 602, 602), fill=(2, 132, 199, 255))
-    # Göz bebeği ve parlama
-    draw.ellipse((468, 468, 556, 556), fill=(15, 23, 42, 255))
-    draw.ellipse((486, 482, 514, 510), fill=(255, 255, 255, 255))
-
-    img.save(dst, format="PNG")
-    print("Fallback PNG uretildi:", dst, img.size)
+          if not src.exists():
               print("UYARI: assets/icon/mavigoz_logo.png bulunamadi.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
               raise SystemExit(0)
