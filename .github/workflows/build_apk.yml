@@ -215,7 +215,8 @@ jobs:
 
           mkdir -p /tmp/mavigoz_build/debug_info
           flutter analyze --no-fatal-infos --no-fatal-warnings lib
-          flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info || (sleep 15 && flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info)
+          flutter build apk ls -la android/app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null || true
+          unzip -l /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk | grep -iE "ic_launcher|mipmap" || true --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info || (sleep 15 && flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info)
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "mipmap|ic_launcher" || true
 
       - name: APK Dosyasini Indirmeye Hazirla
