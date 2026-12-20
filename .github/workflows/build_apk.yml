@@ -32,9 +32,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          key: gradle-${{ runner.os }}-mavigoz-v2-${{ hashFiles('.github/workflows/build_apk.yml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-
+            gradle-${{ runner.os }}-mavigoz-v2-
 
       - name: Maven Central Yansisi
         run: |
@@ -65,18 +65,26 @@ jobs:
 
           src = pathlib.Path("assets/icon/mavigoz_logo.png")
           dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
+          fg_dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_foreground.png")
 
           if not src.exists():
               print("UYARI: assets/icon/mavigoz_logo.png bulunamadi.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
               raise SystemExit(0)
 
+          head = src.read_bytes()[:128]
+          if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
+              print("UYARI: mavigoz_logo.png gecerli bir gorsel degil (LFS/HTML/JSON).")
+              pathlib.Path("/tmp/skip_icons").write_text("1")
+              raise SystemExit(0)
+
           converted = False
+          im = None
           try:
               from PIL import Image
               im = Image.open(src).convert("RGBA")
               im.save(dst, format="PNG")
-              print("PNG hazirlandi (PIL):", im.size, im.mode)
+              print("PIL ile PNG hazirlandi:", im.size, im.mode)
               converted = True
           except Exception as e:
               print("PIL acamadi:", e)
@@ -88,15 +96,30 @@ jobs:
               ):
                   try:
                       subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                      print("PNG hazirlandi:", cmd[0])
+                      print("Donusturuldu:", cmd[0])
                       converted = True
                       break
                   except Exception:
                       pass
 
           if not converted:
-              print("UYARI: Gorsel gecerli PNG'ye cevrilemedi, ikon adimi atlanacak.")
+              print("UYARI: Gorsel cozulemedi, ikon adimi atlanacak.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
+              raise SystemExit(0)
+
+          try:
+              from PIL import Image
+              base = Image.open(dst).convert("RGBA")
+              canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+              target = 640
+              resized = base.resize((target, target), Image.Resampling.LANCZOS)
+              offset = ((1024 - target) // 2, (1024 - target) // 2)
+              canvas.alpha_composite(resized, offset)
+              canvas.save(fg_dst, format="PNG")
+              print("Adaptive foreground hazirlandi:", fg_dst.size)
+          except Exception as e:
+              print("UYARI: Foreground olusturulamadi, orijinal PNG kullanilacak:", e)
+              subprocess.run(["cp", str(dst), str(fg_dst)], check=True)
           PY
 
           cd /tmp/mavigoz_build
@@ -120,15 +143,13 @@ jobs:
             android: true
             ios: false
             image_path: "assets/icon/mavigoz_logo.png"
-            adaptive_icon_background: "#064E3B"
-            adaptive_icon_foreground: "assets/icon/mavigoz_logo.png"
-            adaptive_icon_foreground_inset: 0
+            adaptive_icon_background: "#FFFFFF"
+            adaptive_icon_foreground: "assets/icon/mavigoz_foreground.png"
             min_sdk_android: 21
           EOF
-            test -f /tmp/mavigoz_build/assets/icon/mavigoz_logo.png && file /tmp/mavigoz_build/assets/icon/mavigoz_logo.png dart run flutter_launcher_icons
+            dart run flutter_launcher_icons
             ls -la android/app/src/main/res/mipmap-xxxhdpi/
             ls -la android/app/src/main/res/mipmap-anydpi-v26/ || true
-            unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "mipmap|ic_launcher" || true
           fi
 
           python3 - <<'PY'
@@ -195,6 +216,7 @@ jobs:
           mkdir -p /tmp/mavigoz_build/debug_info
           flutter analyze --no-fatal-infos --no-fatal-warnings lib
           flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info || (sleep 15 && flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info)
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "mipmap|ic_launcher" || true
 
       - name: APK Dosyasini Indirmeye Hazirla
         uses: actions/upload-artifact@v4
