@@ -258,6 +258,7 @@ class CreateSheet extends StatefulWidget {
   final String? avatarPath;
   final String? privateContact;
   final bool isAdmin;
+  final bool isGuest;
   final LatLng gps;
   final List<InstItem> institutions;
   final VoidCallback onAddInst;
@@ -272,6 +273,7 @@ class CreateSheet extends StatefulWidget {
     required this.gps,
     required this.institutions,
     required this.onAddInst,
+    this.isGuest = false,
     this.avatarPath,
     this.privateContact,
   });
@@ -540,7 +542,9 @@ class _CreateSheetState extends State<CreateSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _isReq ? 'Yeni Kamusal İstek (${widget.alias})' : 'Yeni Sorun Bildir (${widget.alias})',
+              widget.isGuest
+                  ? (_isReq ? 'Kamusal İstek Bildir (Misafir)' : 'Kamusal Sorun Bildir (Misafir)')
+                  : (_isReq ? 'Yeni Kamusal İstek (${widget.alias})' : 'Yeni Sorun Bildir (${widget.alias})'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _isReq ? kRequestTeal : kDeepForest),
             ),
             const SizedBox(height: 6),
@@ -552,9 +556,13 @@ class _CreateSheetState extends State<CreateSheet> {
                 border: Border.all(color: const Color(0xFFF59E0B)),
               ),
               child: Text(
-                _isReq
-                    ? 'Konuşarak veya yazarak iletebilirsiniz (en fazla 200 karakter). Yönetici kontrolünden sonra yayınlanır.'
-                    : 'Tek anlık fotoğraf eklenir; açıklamayı konuşarak veya yazarak girebilirsiniz. Yönetici kontrolünden sonra yayınlanır.',
+                widget.isGuest
+                    ? (_isReq
+                        ? 'Kayıt, kişisel bilgi, puan ve e-posta yoktur. Kamusal isteğinizi konuşarak veya yazarak iletin (en fazla 200 karakter); yönetici onayından sonra yayınlanır.'
+                        : 'Kayıt, kişisel bilgi, puan ve e-posta yoktur. Yalnızca kamusal sorunları yazın/konuşun; yönetici onayından sonra yayınlanır.')
+                    : (_isReq
+                        ? 'Konuşarak veya yazarak iletebilirsiniz (en fazla 200 karakter). Yönetici kontrolünden sonra yayınlanır.'
+                        : 'Tek anlık fotoğraf eklenir; açıklamayı konuşarak veya yazarak girebilirsiniz. Yönetici kontrolünden sonra yayınlanır.'),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF78350F)),
               ),
             ),
@@ -569,9 +577,11 @@ class _CreateSheetState extends State<CreateSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Tek Anlık Fotoğraf ve GPS Eşleşmesi (+10 ek puan)',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kDeepForest),
+                  Text(
+                    widget.isGuest
+                        ? 'Tek Anlık Fotoğraf ve GPS Eşleşmesi'
+                        : 'Tek Anlık Fotoğraf ve GPS Eşleşmesi (+10 ek puan)',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kDeepForest),
                   ),
                   const Text(
                     'Kayıt başına en fazla 1 fotoğraf alınır (yeniden çekince eskisinin yerini alır). Yapay zeka izi taşıyan görseller kabul edilmez.',
@@ -719,14 +729,16 @@ class _CreateSheetState extends State<CreateSheet> {
             Row(
               children: [
                 Expanded(child: _dd('Yetkili Kurum', activeInst, names, (v) => setState(() => _inst = v))),
-                const SizedBox(width: 6),
-                IconButton.filledTonal(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    widget.onAddInst();
-                  },
-                  icon: const Icon(Icons.add_business),
-                ),
+                if (!widget.isGuest) ...[
+                  const SizedBox(width: 6),
+                  IconButton.filledTonal(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onAddInst();
+                    },
+                    icon: const Icon(Icons.add_business),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -743,7 +755,9 @@ class _CreateSheetState extends State<CreateSheet> {
               maxLength: _isReq ? 200 : null,
               inputFormatters: _isReq ? [LengthLimitingTextInputFormatter(200)] : null,
               decoration: InputDecoration(
-                labelText: _isReq ? 'Kamusal talebiniz (En fazla 200 karakter)' : 'Sorunu nesnel ifadelerle açıklayın',
+                labelText: widget.isGuest
+                    ? (_isReq ? 'Kamusal isteğinizi kişisel bilgi vermeden yazın (En fazla 200 karakter)' : 'Kamusal sorunu kişisel bilgi vermeden açıklayın')
+                    : (_isReq ? 'Kamusal talebiniz (En fazla 200 karakter)' : 'Sorunu nesnel ifadelerle açıklayın'),
                 helperText: _isReq ? 'Konuşarak yazdıktan sonra metni kısaltıp düzeltebilirsiniz.' : null,
                 border: const OutlineInputBorder(),
               ),
@@ -756,13 +770,19 @@ class _CreateSheetState extends State<CreateSheet> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: const Color(0xFFCBD5E1)),
               ),
-              child: const Text(
-                'Topluluk Kuralları\n'
-                '• Yalnızca gerçek ve güncel sorun/istekleri paylaşın; yapay zeka ile üretilmiş, montajlanmış veya ekrandan çekilmiş görseller yasaktır.\n'
-                '• Hakaret, iftira, reklam ve kişi hedef gösterme yasaktır.\n'
-                '• Kişisel veriler gizlenir; yönetici kontrolünden sonra yayınlanır.\n'
-                '• Acil durumlarda önce 112 / 186 / 187 hatlarını arayın.',
-                style: TextStyle(fontSize: 11, height: 1.35),
+              child: Text(
+                widget.isGuest
+                    ? 'Misafir Bildirim Kuralları\n'
+                        '• Kayıt, kişisel bilgi (ad-soyad, telefon, T.C., plaka), puan ve e-posta yoktur.\n'
+                        '• Yalnızca gerçek kamusal sorun ve istekleri paylaşın; yapay zeka, montaj veya ekran görüntüsü yasaktır.\n'
+                        '• Hakaret, iftira, reklam ve özel mülk/kişi hedef gösterme yasaktır; yönetici onayından sonra yayınlanır.\n'
+                        '• Acil durumlarda önce 112 / 186 / 187 hatlarını arayın.'
+                    : 'Topluluk Kuralları\n'
+                        '• Yalnızca gerçek ve güncel sorun/istekleri paylaşın; yapay zeka ile üretilmiş, montajlanmış veya ekrandan çekilmiş görseller yasaktır.\n'
+                        '• Hakaret, iftira, reklam ve kişi hedef gösterme yasaktır.\n'
+                        '• Kişisel veriler gizlenir; yönetici kontrolünden sonra yayınlanır.\n'
+                        '• Acil durumlarda önce 112 / 186 / 187 hatlarını arayın.',
+                style: const TextStyle(fontSize: 11, height: 1.35),
               ),
             ),
             const SizedBox(height: 6),
@@ -777,9 +797,11 @@ class _CreateSheetState extends State<CreateSheet> {
                 activeColor: kDeepForest,
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                title: const Text(
-                  'Topluluk Kurallarını okudum. Paylaştığım içeriğin doğruluğundan ve doğabilecek hukuki sorumluluktan bizzat sorumlu olduğumu, kaydın yönetici kontrolünden sonra yayınlanacağını kabul ediyorum.',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: kDeepForest),
+                title: Text(
+                  widget.isGuest
+                      ? 'Kişisel bilgi girmediğimi, yalnızca kamusal bir sorun veya istek paylaştığımı ve yönetici onayından sonra yayınlanacağını kabul ediyorum.'
+                      : 'Topluluk Kurallarını okudum. Paylaştığım içeriğin doğruluğundan ve doğabilecek hukuki sorumluluktan bizzat sorumlu olduğumu, kaydın yönetici kontrolünden sonra yayınlanacağını kabul ediyorum.',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: kDeepForest),
                 ),
                 onChanged: (v) => setState(() => _legalAccepted = v ?? false),
               ),
@@ -814,14 +836,14 @@ class _CreateSheetState extends State<CreateSheet> {
                           id: now.millisecondsSinceEpoch.toString(),
                           code: code,
                           seal: makeSeal('$code|$_district|${_latLng?.latitude},${_latLng?.longitude}|${now.toIso8601String()}'),
-                          reporterId: widget.userId,
+                          reporterId: widget.isGuest ? 'misafir' : widget.userId,
                           district: _district,
                           category: _cat,
                           institution: activeInst,
                           description: cleaned,
-                          alias: widget.alias,
-                          avatarPath: widget.avatarPath,
-                          privateContact: widget.privateContact,
+                          alias: widget.isGuest ? 'Misafir' : widget.alias,
+                          avatarPath: widget.isGuest ? null : widget.avatarPath,
+                          privateContact: widget.isGuest ? null : widget.privateContact,
                           kind: widget.kind,
                           createdAt: now,
                           daysWaiting: 0,
@@ -843,7 +865,7 @@ class _CreateSheetState extends State<CreateSheet> {
                       );
                     }
                   : null,
-              child: const Text('Kaydet ve Yönetici Kontrolüne Gönder'),
+              child: Text(widget.isGuest ? (_isReq ? 'Kamusal İstek Olarak Gönder (Onay Bekler)' : 'Kamusal Sorun Olarak Gönder (Onay Bekler)') : 'Kaydet ve Yönetici Kontrolüne Gönder'),
             ),
           ],
         ),
