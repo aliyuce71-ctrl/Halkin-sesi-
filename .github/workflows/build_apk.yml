@@ -78,6 +78,7 @@ jobs:
               '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="http"/></intent>',
               '        <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="mailto"/></intent>',
               '        <intent><action android:name="android.speech.RecognitionService"/></intent>',
+              '        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>',
           ]
           if "<queries>" not in t:
               extra += "    <queries>\n" + "\n".join(query_intents) + "\n    </queries>\n"
@@ -113,11 +114,21 @@ jobs:
                   blk = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
               gp.write_text(gt.replace("android {", blk, 1), encoding="utf-8")
           PY
+          mkdir -p /tmp/mavigoz_build/debug_info
           flutter analyze --no-fatal-infos --no-fatal-warnings lib
-          flutter build apk --release || (sleep 15 && flutter build apk --release)
+          flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info || (sleep 15 && flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info)
 
       - name: APK Dosyasini Indirmeye Hazirla
         uses: actions/upload-artifact@v4
         with:
           name: mavigoz-apk
           path: /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Hata Ayiklama Sembollerini Sakla (Ozel)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mavigoz-debug-symbols
+          path: /tmp/mavigoz_build/debug_info
+          if-no-files-found: ignore
+          retention-days: 30
