@@ -94,6 +94,7 @@ class _MainScreenState extends State<MainScreen> {
   String _regEmail = '';
   String _directoryUrl = '';
   String _siteUrl = '';
+  String _maviGozEmail = '';
   String _lastSiteSync = '';
   String? _regAvatarPath;
   String? _focusInst;
@@ -160,13 +161,85 @@ class _MainScreenState extends State<MainScreen> {
   static const _kDirUrlKey = 'mg_inst_dir_url_v2';
   static const _kSiteUrlKey = 'mg_site_url_v2';
   static const _kAccountKey = 'mg_account_v2';
+  final List<GuidePlace> _guidePlaces = [
+    GuidePlace(
+      id: 'gp_tpl_gezi',
+      category: 'gezi',
+      name: 'Örnek Gezilecek Yer (Şablon)',
+      description: 'docs/rehber.json dosyasına gerçek park, meydan ve tarihî noktaları eklediğinizde burada görünür.',
+      district: 'Arnavutköy',
+      lat: 41.1864,
+      lng: 28.7426,
+      hours: 'Her gün',
+      isSample: true,
+    ),
+    GuidePlace(
+      id: 'gp_tpl_avm',
+      category: 'avm',
+      name: 'Örnek Alışveriş Merkezi (Şablon)',
+      description: 'Canlı AVM listesi için Keşfet → Alışveriş Merkezleri haritasını açın.',
+      district: 'Arnavutköy',
+      lat: 41.1852,
+      lng: 28.7460,
+      hours: '10:00–22:00',
+      isSample: true,
+    ),
+    GuidePlace(
+      id: 'gp_tpl_restoran',
+      category: 'restoran',
+      name: 'Örnek Restoran (Şablon)',
+      description: 'Canlı liste için üstteki "Haritada Ara" butonunu kullanın; kalıcı kayıtları rehber.json ile ekleyin.',
+      district: 'Arnavutköy',
+      lat: 41.1846,
+      lng: 28.7392,
+      isSample: true,
+    ),
+    GuidePlace(
+      id: 'gp_tpl_kafe',
+      category: 'kafe',
+      name: 'Örnek Kafe (Şablon)',
+      description: 'Canlı liste için üstteki "Haritada Ara" butonunu kullanın; kalıcı kayıtları rehber.json ile ekleyin.',
+      district: 'Arnavutköy',
+      lat: 41.1832,
+      lng: 28.7438,
+      isSample: true,
+    ),
+    GuidePlace(
+      id: 'gp_tpl_otel',
+      category: 'otel',
+      name: 'Örnek Otel / Konaklama (Şablon)',
+      description: 'Canlı liste için üstteki "Haritada Ara" butonunu kullanın; kalıcı kayıtları rehber.json ile ekleyin.',
+      district: 'Arnavutköy',
+      lat: 41.1881,
+      lng: 28.7376,
+      isSample: true,
+    ),
+  ];
+
   static const _kCampaignsKey = 'mg_campaigns_v2';
+  static const _kGuideKey = 'mg_guide_v1';
+  static const _kIssuesKey = 'mg_issues_v1';
+  static const _kUserStateKey = 'mg_user_state_v1';
+  static const _kMaviGozMailKey = 'mg_mavigoz_email_v1';
+
+  bool get _isGuest => !_admin && _accountMode == AccountMode.guest;
+
+  bool _isGuestIssue(IssueItem item) =>
+      item.reporterId == 'misafir' ||
+      item.alias == 'Misafir' ||
+      item.alias.startsWith('Misafir #');
+
+  bool _isGuestAlias(String? alias) =>
+      alias == null ||
+      alias.trim().isEmpty ||
+      alias.trim() == 'Misafir' ||
+      alias.trim().startsWith('Misafir #');
 
   String get _currentAlias {
     if (_accountMode == AccountMode.registered && _regNick.trim().isNotEmpty) {
       return _regNick.trim();
     }
-    return 'Misafir #3310';
+    return 'Misafir';
   }
 
   String? get _currentPrivateContact {
@@ -196,7 +269,7 @@ class _MainScreenState extends State<MainScreen> {
       id: '3', code: 'MG-34-10603', seal: makeSeal('MG-34-10603'), reporterId: 'ornek_3',
       district: 'Arnavutköy', category: 'Su / Kanalizasyon', institution: 'İSKİ',
       description: 'Park girişindeki rögar kapağı kırık, çocuklar için tehlike oluşturuyor.',
-      alias: 'Misafir #9104', createdAt: DateTime.now().subtract(const Duration(days: 1)),
+      alias: 'Misafir', createdAt: DateTime.now().subtract(const Duration(days: 1)),
       daysWaiting: 1, status: 'pending_community', adminApproved: true, confirms: 2,
       lat: 41.1890, lng: 28.7380,
     ),
@@ -249,6 +322,230 @@ class _MainScreenState extends State<MainScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Map<String, dynamic> _issueToLocalMap(IssueItem item) => {
+        'id': item.id,
+        'code': item.code,
+        'seal': item.seal,
+        'reporterId': item.reporterId,
+        'district': item.district,
+        'category': item.category,
+        'institution': item.institution,
+        'description': _isGuestIssue(item) ? sanitizeText(item.description) : item.description,
+        'alias': _isGuestIssue(item) ? 'Misafir' : item.alias,
+        'kind': item.kind,
+        'createdAt': item.createdAt.toIso8601String(),
+        'daysWaiting': item.daysWaiting,
+        'status': item.status,
+        'adminApproved': item.adminApproved,
+        'pressNotified': item.pressNotified,
+        'confirms': item.confirms,
+        'imagePath': item.imagePath,
+        'imageUrl': item.imageUrl,
+        'avatarPath': item.avatarPath,
+        'privateContact': item.privateContact,
+        'blurZones': item.blurZones.map((pt) => {'dx': pt.dx, 'dy': pt.dy}).toList(),
+        'lat': item.lat,
+        'lng': item.lng,
+        'gpsAccuracy': item.gpsAccuracy,
+        'liveCamera': item.liveCamera,
+        'gpsVerified': item.gpsVerified,
+        'legalAccepted': item.legalAccepted,
+        'imageSuspicious': item.imageSuspicious,
+        'imageCheckStatus': item.imageCheckStatus,
+        'imageFindings': item.imageFindings,
+        'resolvedImagePath': item.resolvedImagePath,
+        'resolvedImageUrl': item.resolvedImageUrl,
+        'resolvedAt': item.resolvedAt?.toIso8601String(),
+        'resolvedPending': item.resolvedPending,
+        'resolvedByAlias': item.resolvedByAlias,
+        'resolvedGpsVerified': item.resolvedGpsVerified,
+        'resolvedImageCheckStatus': item.resolvedImageCheckStatus,
+        'resolvedImageFindings': item.resolvedImageFindings,
+        'resolvedNote': item.resolvedNote,
+        'thanksCount': item.thanksCount,
+      };
+
+  IssueItem? _issueFromLocalMap(Map m) {
+    final code = m['code']?.toString().trim() ?? '';
+    final id = m['id']?.toString().trim() ?? code;
+    final desc = m['description']?.toString().trim() ?? '';
+    if (code.isEmpty || desc.isEmpty) return null;
+    final dist = m['district']?.toString().trim() ?? 'Arnavutköy';
+    final created = DateTime.tryParse(m['createdAt']?.toString() ?? '') ?? DateTime.now();
+    const allowed = {'pending_admin', 'pending_community', 'open', 'in_progress', 'resolved'};
+    final stRaw = m['status']?.toString().trim() ?? 'pending_community';
+    final status = allowed.contains(stRaw) ? stRaw : 'pending_community';
+    final calcDays = DateTime.now().difference(created).inDays;
+    final savedDays = m['daysWaiting'] is num ? (m['daysWaiting'] as num).toInt() : 0;
+    final days = status == 'resolved' ? 0 : (calcDays > savedDays ? calcDays : savedDays);
+
+    final blurs = <Offset>[];
+    if (m['blurZones'] is List) {
+      for (final b in (m['blurZones'] as List)) {
+        if (b is Map) {
+          final dx = parseCoord(b['dx']);
+          final dy = parseCoord(b['dy']);
+          if (dx != null && dy != null) blurs.add(Offset(dx, dy));
+        }
+      }
+    }
+
+    final imgFindings = <String>[];
+    if (m['imageFindings'] is List) {
+      for (final f in (m['imageFindings'] as List)) {
+        if (f != null) imgFindings.add(f.toString());
+      }
+    }
+    final resFindings = <String>[];
+    if (m['resolvedImageFindings'] is List) {
+      for (final f in (m['resolvedImageFindings'] as List)) {
+        if (f != null) resFindings.add(f.toString());
+      }
+    }
+
+    return IssueItem(
+      id: id,
+      code: code,
+      seal: (m['seal']?.toString().trim().isNotEmpty == true)
+          ? m['seal'].toString().trim()
+          : makeSeal('$code|$dist|${created.toIso8601String()}'),
+      reporterId: m['reporterId']?.toString() ?? 'ornek',
+      district: dist,
+      category: m['category']?.toString().trim() ?? 'Altyapı',
+      institution: m['institution']?.toString().trim() ?? '$dist Belediyesi',
+      description: desc,
+      alias: (m['alias']?.toString().trim() ?? '').startsWith('Misafir #') || (m['alias']?.toString().trim() ?? '').isEmpty ? 'Misafir' : m['alias']!.toString().trim(),
+      kind: m['kind']?.toString() == 'request' ? 'request' : 'issue',
+      createdAt: created,
+      daysWaiting: days < 0 ? 0 : days,
+      status: status,
+      adminApproved: m['adminApproved'] == true,
+      pressNotified: m['pressNotified'] == true || days >= 7,
+      confirms: m['confirms'] is num ? (m['confirms'] as num).toInt() : 0,
+      imagePath: m['imagePath']?.toString(),
+      imageUrl: m['imageUrl']?.toString(),
+      avatarPath: m['avatarPath']?.toString(),
+      privateContact: m['privateContact']?.toString(),
+      blurZones: blurs,
+      lat: parseCoord(m['lat']),
+      lng: parseCoord(m['lng']),
+      gpsAccuracy: parseCoord(m['gpsAccuracy']),
+      liveCamera: m['liveCamera'] == true,
+      gpsVerified: m['gpsVerified'] == true,
+      legalAccepted: m['legalAccepted'] != false,
+      imageSuspicious: m['imageSuspicious'] == true,
+      imageCheckStatus: m['imageCheckStatus']?.toString() ?? 'Görsel Eklenmedi',
+      imageFindings: imgFindings,
+      resolvedImagePath: m['resolvedImagePath']?.toString(),
+      resolvedImageUrl: m['resolvedImageUrl']?.toString(),
+      resolvedAt: DateTime.tryParse(m['resolvedAt']?.toString() ?? ''),
+      resolvedPending: m['resolvedPending'] == true,
+      resolvedByAlias: m['resolvedByAlias']?.toString(),
+      resolvedGpsVerified: m['resolvedGpsVerified'] == true,
+      resolvedImageCheckStatus: m['resolvedImageCheckStatus']?.toString() ?? '',
+      resolvedImageFindings: resFindings,
+      resolvedNote: m['resolvedNote']?.toString(),
+      thanksCount: m['thanksCount'] is num ? (m['thanksCount'] as num).toInt() : 0,
+    );
+  }
+
+  Map<String, dynamic> _issueToPublicMap(IssueItem item) {
+    final safeDesc = sanitizeText(item.description);
+    final rawResNote = item.resolvedNote?.trim() ?? '';
+    final out = <String, dynamic>{
+      'id': item.id,
+      'code': item.code,
+      'seal': item.seal,
+      'kind': item.kind,
+      'district': item.district,
+      'category': item.category,
+      'institution': item.institution,
+      'description': safeDesc,
+      'alias': _isGuestIssue(item) ? 'Misafir' : item.alias,
+      'createdAt': item.createdAt.toIso8601String(),
+      'daysWaiting': item.daysWaiting,
+      'status': item.status,
+      'adminApproved': item.adminApproved,
+      'confirms': item.confirms,
+      'pressNotified': item.pressNotified,
+      'legalAccepted': item.legalAccepted,
+      'thanksCount': item.thanksCount,
+      'evidence': {
+        'liveCamera': item.liveCamera,
+        'gpsMatched': item.gpsVerified,
+        if (item.gpsAccuracy != null) 'gpsAccuracyMeters': item.gpsAccuracy,
+      },
+    };
+    if (item.lat != null && item.lng != null) {
+      out['lat'] = item.lat;
+      out['lng'] = item.lng;
+    }
+    final imgUrl = item.imageUrl?.trim() ?? '';
+    if (imgUrl.startsWith('http')) out['imageUrl'] = imgUrl;
+    final resImgUrl = item.resolvedImageUrl?.trim() ?? '';
+    if (resImgUrl.startsWith('http')) out['resolvedImageUrl'] = resImgUrl;
+    if (item.resolvedAt != null) out['resolvedAt'] = item.resolvedAt!.toIso8601String();
+    if (rawResNote.isNotEmpty) out['resolvedNote'] = sanitizeText(rawResNote);
+    return out;
+  }
+
+  Future<void> _saveIssues() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kIssuesKey,
+        jsonEncode(_issues.map(_issueToLocalMap).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _saveUserState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_isGuest) {
+        return;
+      }
+      await prefs.setString(
+        _kUserStateKey,
+        jsonEncode({
+          'points': _myPoints,
+          'confirmed': _confirmed.toList(),
+          'thanked': _thanked.toList(),
+          'hidden': _hidden.toList(),
+          'blocked': _blocked.toList(),
+        }),
+      );
+    } catch (_) {}
+  }
+
+  void _exportApprovedPublicJson() {
+    final approved = _issues.where((e) => e.adminApproved && !e.resolvedPending).toList();
+    if (approved.isEmpty) {
+      _snack('Dışa aktarılacak onaylı kayıt yok.');
+      return;
+    }
+    final jsonText = const JsonEncoder.withIndent('  ')
+        .convert(approved.map(_issueToPublicMap).toList());
+    Clipboard.setData(ClipboardData(text: jsonText));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Anonim JSON Kopyalandı'),
+        content: Text(
+          '${approved.length} onaylı kayıt panoya kopyalandı.\n\n'
+          '• Ad-soyad, telefon, e-posta, yerel fotoğraf yolları ve ham yönetici bulguları dahil edilmedi.\n'
+          '• Açıklamalar ve çözüm notları T.C./telefon/plaka/isim maskelemesinden geçirildi.\n'
+          '• Misafir bildirimlerinde kimlik, takip kodu veya kişisel veri yoktur; yalnızca "Misafir" olarak aktarılır.\n\n'
+          'Bu metni web deponuzdaki docs/bildirimler.json dosyasına yapıştırıp kaydedebilirsiniz.',
+          style: const TextStyle(fontSize: 12.5, height: 1.35),
+        ),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _loadAllPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -256,8 +553,12 @@ class _MainScreenState extends State<MainScreen> {
       final rawCustom = prefs.getString(_kCustomInstsKey);
       final rawAcc = prefs.getString(_kAccountKey);
       final rawCmp = prefs.getString(_kCampaignsKey);
+      final rawGuide = prefs.getString(_kGuideKey);
+      final rawIssues = prefs.getString(_kIssuesKey);
+      final rawUserState = prefs.getString(_kUserStateKey);
       final dirUrl = prefs.getString(_kDirUrlKey) ?? '';
       final siteUrl = prefs.getString(_kSiteUrlKey) ?? '';
+      final maviGozEmail = prefs.getString(_kMaviGozMailKey) ?? '';
 
       final loadedContacts = <String, Map<String, String>>{};
       if (rawContacts != null && rawContacts.isNotEmpty) {
@@ -303,11 +604,68 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
 
+      final loadedGuide = <GuidePlace>[];
+      if (rawGuide != null && rawGuide.isNotEmpty) {
+        final decoded = jsonDecode(rawGuide);
+        if (decoded is List) {
+          for (final x in decoded) {
+            if (x is! Map) continue;
+            final g = GuidePlace.fromMap(x);
+            if (g.name.isNotEmpty) loadedGuide.add(g);
+          }
+        }
+      }
+
+      final loadedIssues = <IssueItem>[];
+      if (rawIssues != null && rawIssues.isNotEmpty) {
+        final decoded = jsonDecode(rawIssues);
+        if (decoded is List) {
+          for (final x in decoded) {
+            if (x is! Map) continue;
+            final item = _issueFromLocalMap(x);
+            if (item != null) loadedIssues.add(item);
+          }
+        }
+      }
+
+      int? loadedPoints;
+      final loadedConfirmed = <String>[];
+      final loadedThanked = <String>[];
+      final loadedHidden = <String>[];
+      final loadedBlocked = <String>[];
+      if (rawUserState != null && rawUserState.isNotEmpty) {
+        final decoded = jsonDecode(rawUserState);
+        if (decoded is Map) {
+          if (decoded['points'] is num) loadedPoints = (decoded['points'] as num).toInt();
+          if (decoded['confirmed'] is List) {
+            for (final v in (decoded['confirmed'] as List)) {
+              if (v != null) loadedConfirmed.add(v.toString());
+            }
+          }
+          if (decoded['thanked'] is List) {
+            for (final v in (decoded['thanked'] as List)) {
+              if (v != null) loadedThanked.add(v.toString());
+            }
+          }
+          if (decoded['hidden'] is List) {
+            for (final v in (decoded['hidden'] as List)) {
+              if (v != null) loadedHidden.add(v.toString());
+            }
+          }
+          if (decoded['blocked'] is List) {
+            for (final v in (decoded['blocked'] as List)) {
+              if (v != null) loadedBlocked.add(v.toString());
+            }
+          }
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         _instContacts = loadedContacts;
         _directoryUrl = dirUrl;
         _siteUrl = siteUrl;
+        _maviGozEmail = maviGozEmail;
         if (loadedCustom.isNotEmpty) {
           _customInsts.clear();
           _customInsts.addAll(loadedCustom);
@@ -315,6 +673,31 @@ class _MainScreenState extends State<MainScreen> {
         if (loadedCampaigns.isNotEmpty) {
           _campaigns.clear();
           _campaigns.addAll(loadedCampaigns);
+        }
+        if (loadedGuide.isNotEmpty) {
+          _guidePlaces.clear();
+          _guidePlaces.addAll(loadedGuide);
+        }
+        if (loadedIssues.isNotEmpty) {
+          _issues.clear();
+          _issues.addAll(loadedIssues);
+        }
+        if (loadedPoints != null) _myPoints = loadedPoints!;
+        if (loadedConfirmed.isNotEmpty) {
+          _confirmed.clear();
+          _confirmed.addAll(loadedConfirmed);
+        }
+        if (loadedThanked.isNotEmpty) {
+          _thanked.clear();
+          _thanked.addAll(loadedThanked);
+        }
+        if (loadedHidden.isNotEmpty) {
+          _hidden.clear();
+          _hidden.addAll(loadedHidden);
+        }
+        if (loadedBlocked.isNotEmpty) {
+          _blocked.clear();
+          _blocked.addAll(loadedBlocked);
         }
         if (rawAcc != null && rawAcc.isNotEmpty) {
           final a = jsonDecode(rawAcc);
@@ -338,6 +721,15 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _saveAccount() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_accountMode == AccountMode.guest &&
+          _regName.isEmpty &&
+          _regPhone.isEmpty &&
+          _regNick.isEmpty &&
+          _regEmail.isEmpty &&
+          _regAvatarPath == null) {
+        await prefs.remove(_kAccountKey);
+        return;
+      }
       await prefs.setString(_kAccountKey, jsonEncode({
         'mode': _accountMode.name,
         'name': _regName,
@@ -356,6 +748,13 @@ class _MainScreenState extends State<MainScreen> {
     } catch (_) {}
   }
 
+  Future<void> _saveGuidePlaces() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kGuideKey, jsonEncode(_guidePlaces.map((g) => g.toJson()).toList()));
+    } catch (_) {}
+  }
+
   Future<void> _saveInstContacts() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -366,6 +765,70 @@ class _MainScreenState extends State<MainScreen> {
         jsonEncode(_customInsts.map((x) => {'name': x.name, 'area': x.area, 'rate': x.rate, 'avg': x.avg}).toList()),
       );
     } catch (_) {}
+  }
+
+  Future<void> _saveMaviGozEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final clean = _maviGozEmail.trim().toLowerCase();
+      if (clean.isEmpty) {
+        await prefs.remove(_kMaviGozMailKey);
+      } else {
+        await prefs.setString(_kMaviGozMailKey, clean);
+      }
+    } catch (_) {}
+  }
+
+  void _openMaviGozEmailDialog() {
+    if (!_admin) return;
+    final ctrl = TextEditingController(text: _maviGozEmail);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('maviGÖZ İletim E-posta Adresi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Kayıtlı kullanıcıların taslağı önce sizin kontrolünüze gönderebileceği maviGÖZ adresini girin. '
+              'APK içine şifre konmaz; gelen iletileri kontrol edip ilgili kuruma siz iletirsiniz.\n\n'
+              'Tüm kullanıcı telefonlarına otomatik dağılması için kurum_mailleri.json içine "_mavigoz_email" alanını da ekleyebilirsiniz.',
+              style: TextStyle(fontSize: 11.5, height: 1.35),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'maviGÖZ E-posta (boş bırakırsanız kapanır)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () async {
+              final raw = ctrl.text.trim().toLowerCase();
+              if (raw.isNotEmpty && !isValidEmail(raw)) {
+                _snack('Geçerli bir e-posta adresi girin veya boş bırakın.');
+                return;
+              }
+              setState(() => _maviGozEmail = raw);
+              await _saveMaviGozEmail();
+              if (ctx.mounted) Navigator.pop(ctx);
+              _snack(raw.isEmpty
+                  ? 'maviGÖZ iletim adresi kaldırıldı; sadece doğrudan taslak açık kalır.'
+                  : 'maviGÖZ iletim adresi kaydedildi: $raw');
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _detectGpsAndDistrict() async {
@@ -528,6 +991,8 @@ class _MainScreenState extends State<MainScreen> {
             '• KVKK & Gizlilik: Kayıtlı kullanıcıların ad soyad, telefon ve e-posta bilgileri gizli tutulur; kamuda yalnızca nick görünür. Açık metinlerde T.C., telefon, plaka ve özel isimler maskelenir.\n\n'
             '• Kayıt Kuralları: Bildirim başına tek anlık fotoğraf alınır; istekler en fazla 200 karakterdir. Aynı konum/kategoride benzer kayıtlar mükerrer uyarısıyla yönlendirilir.\n\n'
             '• Çözüm & Teşekkür: Çözülen sorunlarda tek sonrası fotoğrafı yönetici kontrolüyle yayınlanır ve Topluluk Teşekkür Rozeti açılır.\n\n'
+            '• Misafir Kullanımı: Misafirler için kayıt, profil, takip kodu, kişisel bilgi, puan ve e-posta yoktur. Kamusal sorun bildirimi ve istek gönderilebilir; yönetici onayından sonra yayınlanır.\n\n'
+            '• Cihaz Kaydı & Yedek: Yeni kayıtlarınız ve puanlarınız cihaz hafızasında tutulur. Yöneticinin web için kopyaladığı anonim JSON dosyasında kişisel iletişim verileri yer almaz.\n\n'
             '• Yönetici Girişi & Kanıt: Yönetici modu şifre yerine cihazın parmak izi okuyucusuyla açılır. Ekrandaki doğrulama özeti teknik kayıt takibidir; resmi zaman damgası değildir.',
             style: TextStyle(fontSize: 12.5, height: 1.4),
           ),
@@ -553,6 +1018,10 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _confirmIssue(IssueItem item) {
+    if (_isGuest) {
+      _snack('Misafir modunda onay ve puan yoktur; sorun ve istek bildirebilirsiniz.');
+      return;
+    }
     if (_confirmed.contains(item.id)) {
       _snack('Her kullanıcı 1 kez onay verebilir.');
       return;
@@ -578,6 +1047,8 @@ class _MainScreenState extends State<MainScreen> {
                   item.status = 'open';
                 }
               });
+              _saveIssues();
+              _saveUserState();
               _snack('Onay eklendi (+5 puan).');
             },
             child: const Text('Onaylıyorum'),
@@ -588,6 +1059,10 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _thankResolved(IssueItem item) {
+    if (_isGuest) {
+      _snack('Misafir modunda teşekkür ve puan yoktur.');
+      return;
+    }
     if (_thanked.contains(item.id)) {
       _snack('Bu çözüm için zaten teşekkür ettiniz.');
       return;
@@ -597,10 +1072,16 @@ class _MainScreenState extends State<MainScreen> {
       item.thanksCount++;
       _myPoints += 2;
     });
+    _saveIssues();
+    _saveUserState();
     _snack('Topluluk teşekkürü eklendi (+2 puan).');
   }
 
   Future<void> _openResolutionSheet(IssueItem item) async {
+    if (_isGuest) {
+      _snack('Misafir modunda çözüm fotoğrafı gönderilemez; sorun ve istek bildirebilirsiniz.');
+      return;
+    }
     final res = await showModalBottomSheet<ResolutionSubmission>(
       context: context,
       isScrollControlled: true,
@@ -622,19 +1103,92 @@ class _MainScreenState extends State<MainScreen> {
         item.resolvedPending = true;
       }
     });
+    _saveIssues();
     _snack(_admin
         ? '${item.code} çözüm fotoğrafıyla kapatıldı. Topluluk Teşekkür Rozeti aktif.'
         : 'Çözüm fotoğrafı yönetici kontrolüne gönderildi.');
   }
 
-  void _approveByAdmin(IssueItem item) {
-    final bonus = (item.liveCamera && item.gpsVerified && !item.imageSuspicious) ? 10 : 0;
+  Future<void> _approveByAdmin(IssueItem item) async {
+    final isGuestItem = _isGuestIssue(item);
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(item.kind == 'request' ? 'Kamusal İstek Doğrulaması' : 'Kamusal Sorun Doğrulaması'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${item.code} • ${item.district}${isGuestItem ? ' • Misafir Bildirimi' : ''}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: kDeepForest),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Text(
+                  sanitizeText(item.description),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                item.kind == 'request'
+                    ? 'Bu kayıt kişisel bilgi içermeyen gerçek bir kamusal istek mi? Yalnızca kamusal içerikler onaylanıp yayınlanmalıdır.'
+                    : 'Bu bildirim kişisel bilgi içermeyen gerçek bir kamusal sorun mu? Yalnızca kamusal içerikler onaylanıp yayınlanmalıdır.',
+                style: TextStyle(fontSize: 12, height: 1.35),
+              ),
+              if (isGuestItem)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Misafir bildirimi olduğu için kayıt, e-posta ve puan verilmez; sadece yayınlanır.',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF9A3412)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Vazgeç')),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, 'reject'),
+            child: const Text('Reddet', style: TextStyle(color: Colors.red)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'approve'),
+            child: const Text('Onayla ve Yayınla'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || action == 'cancel') return;
+    if (action == 'reject') {
+      setState(() => _issues.removeWhere((x) => x.id == item.id));
+      _saveIssues();
+      _snack('${item.code} kamusal sorun kapsamında görülmedi ve reddedildi.');
+      return;
+    }
+    final bonus = (!isGuestItem && item.liveCamera && item.gpsVerified && !item.imageSuspicious) ? 10 : 0;
+    final award = (!isGuestItem && item.reporterId == _userId) ? 25 + bonus : 0;
     setState(() {
       item.adminApproved = true;
       item.status = 'pending_community';
-      if (item.reporterId == _userId) _myPoints += 25 + bonus;
+      if (award > 0) _myPoints += award;
     });
-    _snack('Yönetici onayından geçti ve yayına alındı (+${25 + bonus} puan${bonus > 0 ? ', Anlık Kamera + GPS bonusu dahil' : ''}).');
+    _saveIssues();
+    if (!isGuestItem) _saveUserState();
+    _snack(
+      isGuestItem
+          ? '${item.code} yayınlandı (Misafir — puan verilmez).'
+          : 'Yönetici onayından geçti ve yayına alındı${award > 0 ? ' (+$award puan${bonus > 0 ? ', Anlık Kamera + GPS bonusu dahil' : ''})' : ''}.',
+    );
   }
 
   void _approveResolutionByAdmin(IssueItem item) {
@@ -642,8 +1196,10 @@ class _MainScreenState extends State<MainScreen> {
       item.status = 'resolved';
       item.resolvedPending = false;
       item.resolvedAt = DateTime.now();
-      if (item.resolvedByAlias == _currentAlias) _myPoints += 15;
+      if (!_isGuestAlias(item.resolvedByAlias) && item.resolvedByAlias == _currentAlias) _myPoints += 15;
     });
+    _saveIssues();
+    _saveUserState();
     _snack('${item.code} çözüldü olarak onaylandı. Topluluk Teşekkür Rozeti açıldı.');
   }
 
@@ -658,6 +1214,7 @@ class _MainScreenState extends State<MainScreen> {
       item.resolvedImageFindings = [];
       item.resolvedNote = null;
     });
+    _saveIssues();
     _snack('Çözüm fotoğrafı reddedildi, kayıt önceki durumunda kaldı.');
   }
 
@@ -704,6 +1261,61 @@ class _MainScreenState extends State<MainScreen> {
                   child: Text('Bulgu: ${item.imageFindings.join(' • ')}', style: const TextStyle(fontSize: 11, color: Colors.red)),
                 ),
               const SizedBox(height: 10),
+              if (!_isGuest && item.adminApproved)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _openInstitutionEmailDraft(item);
+                              },
+                              icon: const Icon(Icons.mail_outline, size: 16),
+                              label: const Text('E-posta Taslağı', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _copyInstitutionMessage(item);
+                              },
+                              icon: const Icon(Icons.copy, size: 16),
+                              label: const Text('Metni Kopyala', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          'Açılacak seçenekte kendi kayıtlı bilgilerinizi açık rızayla ekleyebilir, alt notta uygulamadan gittiği ve resmi olmadığı belirtilir.',
+                          style: TextStyle(fontSize: 10.5, color: Colors.grey.shade700),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_isGuest)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFDBA74)),
+                  ),
+                  child: const Text(
+                    'Misafir modunda sadece yayınlanan kamusal sorun ve istekler görüntülenir; kayıt, kişisel bilgi, puan ve e-posta yoktur.',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF9A3412), fontWeight: FontWeight.w600),
+                  ),
+                ),
               if (_siteBaseUrl().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -723,6 +1335,7 @@ class _MainScreenState extends State<MainScreen> {
                       child: OutlinedButton(
                         onPressed: () {
                           setState(() => _issues.removeWhere((x) => x.id == item.id));
+                          _saveIssues();
                           Navigator.pop(ctx);
                         },
                         child: const Text('Reddet', style: TextStyle(color: Colors.red)),
@@ -772,6 +1385,7 @@ class _MainScreenState extends State<MainScreen> {
                       label: const Text('İşlemde'),
                       onPressed: () {
                         setState(() => item.status = 'in_progress');
+                        _saveIssues();
                         Navigator.pop(ctx);
                       },
                     ),
@@ -789,6 +1403,7 @@ class _MainScreenState extends State<MainScreen> {
                           item.status = 'resolved';
                           item.resolvedAt ??= DateTime.now();
                         });
+                        _saveIssues();
                         Navigator.pop(ctx);
                       },
                     ),
@@ -797,13 +1412,14 @@ class _MainScreenState extends State<MainScreen> {
                         label: const Text('Cevapsız'),
                         onPressed: () {
                           setState(() => item.status = 'open');
+                          _saveIssues();
                           Navigator.pop(ctx);
                         },
                       ),
                   ],
                 )
               else ...[
-                if (item.adminApproved && item.status != 'resolved' && !item.resolvedPending)
+                if (!_isGuest && item.adminApproved && item.status != 'resolved' && !item.resolvedPending)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton.icon(
@@ -821,6 +1437,7 @@ class _MainScreenState extends State<MainScreen> {
                       child: OutlinedButton(
                         onPressed: () {
                           setState(() => _hidden.add(item.id));
+                          _saveUserState();
                           Navigator.pop(ctx);
                           _snack('İçerik raporlandı ve gizlendi.');
                         },
@@ -832,6 +1449,7 @@ class _MainScreenState extends State<MainScreen> {
                       child: OutlinedButton(
                         onPressed: () {
                           setState(() => _blocked.add(item.alias));
+                          _saveUserState();
                           Navigator.pop(ctx);
                           _snack('Kullanıcı engellendi.');
                         },
@@ -851,26 +1469,62 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openCreate({String kind = 'issue'}) async {
-    final res = await showModalBottomSheet<IssueItem>(
+    final isGuestNow = _isGuest;
+    final effKind = kind == 'request' ? 'request' : 'issue';
+    final rawRes = await showModalBottomSheet<IssueItem>(
       context: context,
       isScrollControlled: true,
       builder: (_) => CreateSheet(
-        kind: kind,
-        userId: _userId,
-        alias: _currentAlias,
-        avatarPath: _accountMode == AccountMode.registered ? _regAvatarPath : null,
-        privateContact: _currentPrivateContact,
+        kind: effKind,
+        userId: isGuestNow ? 'misafir' : _userId,
+        alias: isGuestNow ? 'Misafir' : _currentAlias,
+        avatarPath: isGuestNow ? null : (_accountMode == AccountMode.registered ? _regAvatarPath : null),
+        privateContact: isGuestNow ? null : _currentPrivateContact,
         district: _district == 'Tüm İstanbul' ? _gpsDistrict : _district,
         isAdmin: _admin,
+        isGuest: isGuestNow,
         gps: _gps,
         institutions: _institutions,
         onAddInst: _addInstDialog,
       ),
     );
-    if (res == null || !mounted) return;
+    if (rawRes == null || !mounted) return;
+
+    final maskedDesc = sanitizeText(rawRes.description);
+    final wasMasked = isGuestNow && maskedDesc != rawRes.description;
+    final res = isGuestNow
+        ? IssueItem(
+            id: rawRes.id,
+            code: rawRes.code,
+            seal: rawRes.seal,
+            reporterId: 'misafir',
+            district: rawRes.district,
+            category: rawRes.category,
+            institution: rawRes.institution,
+            description: maskedDesc,
+            alias: 'Misafir',
+            kind: effKind,
+            createdAt: rawRes.createdAt,
+            daysWaiting: 0,
+            status: 'pending_admin',
+            adminApproved: false,
+            confirms: 0,
+            imagePath: rawRes.imagePath,
+            blurZones: List.of(rawRes.blurZones),
+            lat: rawRes.lat,
+            lng: rawRes.lng,
+            liveCamera: rawRes.liveCamera,
+            gpsVerified: rawRes.gpsVerified,
+            gpsAccuracy: rawRes.gpsAccuracy,
+            legalAccepted: true,
+            imageCheckStatus: rawRes.imageCheckStatus,
+            imageSuspicious: rawRes.imageSuspicious,
+            imageFindings: rawRes.imageFindings,
+          )
+        : rawRes;
 
     final exactSameUser = _issues.any((e) =>
-        e.reporterId == _userId &&
+        e.reporterId == res.reporterId &&
         e.kind == res.kind &&
         e.district == res.district &&
         e.category == res.category &&
@@ -906,21 +1560,24 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Tekrara düşmek yerine mevcut kaydı destekleyip (+5 puan) önceliğini artırabilirsiniz.',
-                style: TextStyle(fontSize: 11.5, color: Colors.black54),
+              Text(
+                isGuestNow
+                    ? 'Benzer bir kamusal kayıt daha önce gönderilmiş olabilir. Yine de göndermek isterseniz yönetici kontrolüne gider.'
+                    : 'Tekrara düşmek yerine mevcut kaydı destekleyip (+5 puan) önceliğini artırabilirsiniz.',
+                style: const TextStyle(fontSize: 11.5, color: Colors.black54),
               ),
             ],
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Vazgeç')),
             OutlinedButton(onPressed: () => Navigator.pop(ctx, 'send'), child: const Text('Yine de Gönder')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, 'support'), child: const Text('Mevcudu Onayla')),
+            if (!isGuestNow)
+              FilledButton(onPressed: () => Navigator.pop(ctx, 'support'), child: const Text('Mevcudu Onayla')),
           ],
         ),
       );
       if (!mounted || action == 'cancel' || action == null) return;
-      if (action == 'support') {
+      if (action == 'support' && !isGuestNow) {
         if (_confirmed.contains(match.item.id)) {
           _snack('${match.item.code} kaydına daha önce onay verdiniz.');
         } else {
@@ -932,6 +1589,8 @@ class _MainScreenState extends State<MainScreen> {
               match.item.status = 'open';
             }
           });
+          _saveIssues();
+          _saveUserState();
           _snack('${match.item.code} desteklendi (+5 puan). Tekrar kayıt oluşturulmadı.');
         }
         return;
@@ -939,10 +1598,15 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     setState(() => _issues.insert(0, res));
-    _snack('${res.code} kaydedildi (${res.seal}). Yönetici kontrolünden sonra yayınlanacaktır.');
+    _saveIssues();
+    _snack(
+      isGuestNow
+          ? '${res.code} yönetici kontrolüne gönderildi. Onaylanırsa yayınlanır${wasMasked ? ' (kişisel bilgi izi gizlendi)' : ''}.'
+          : '${res.code} kaydedildi (${res.seal}). Yönetici kontrolünden sonra yayınlanacaktır.',
+    );
   }
 
-  void _openDiscover() {
+  void _openDiscover({String initialCategory = 'hub'}) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -955,6 +1619,12 @@ class _MainScreenState extends State<MainScreen> {
             setState(() {});
             await _saveCampaigns();
           },
+          guidePlaces: _guidePlaces,
+          onSaveGuide: () async {
+            setState(() {});
+            await _saveGuidePlaces();
+          },
+          initialCategory: initialCategory,
         ),
       ),
     );
@@ -1071,13 +1741,21 @@ class _MainScreenState extends State<MainScreen> {
         }
       }
 
+      var updatedMaviGoz = false;
       if (decoded is Map) {
         decoded.forEach((k, v) {
+          final key = k.toString().trim();
+          if (key.toLowerCase() == '_mavigoz_email' && v is String && isValidEmail(v.trim())) {
+            _maviGozEmail = v.trim().toLowerCase();
+            updatedMaviGoz = true;
+            return;
+          }
+          if (key.startsWith('_')) return;
           if (v is String) {
-            apply(k.toString().trim(), v.trim(), '');
+            apply(key, v.trim(), '');
           } else if (v is Map) {
             apply(
-              k.toString().trim(),
+              key,
               v['email']?.toString().trim() ?? '',
               v['webUrl']?.toString().trim() ?? '',
             );
@@ -1092,6 +1770,9 @@ class _MainScreenState extends State<MainScreen> {
             x['webUrl']?.toString().trim() ?? '',
           );
         }
+      }
+      if (updatedMaviGoz) {
+        await _saveMaviGozEmail();
       }
       if (count > 0) {
         _directoryUrl = uri.toString();
@@ -1355,6 +2036,292 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  bool get _hasOwnRegisteredContact =>
+      _accountMode == AccountMode.registered &&
+      (_regName.trim().isNotEmpty || _regPhone.trim().isNotEmpty || _regEmail.trim().isNotEmpty);
+
+  String _buildInstitutionMessageSubject(IssueItem item, {bool viaMaviGoz = false}) =>
+      viaMaviGoz
+          ? 'maviGÖZ İletim Talebi - ${item.code} (${item.district})'
+          : 'maviGÖZ Bildirim Notu - ${item.code} (${item.district})';
+
+  String _buildInstitutionMessageBody(
+    IssueItem item, {
+    bool includeSenderInfo = false,
+    bool viaMaviGoz = false,
+    String? targetInstEmail,
+  }) {
+    final kindLabel = item.kind == 'request' ? 'Kamusal İstek / Öneri' : 'Sorun Bildirimi';
+    final safeDesc = sanitizeText(item.description);
+    final lines = <String>[];
+    if (viaMaviGoz) {
+      lines.addAll([
+        'Sayın maviGÖZ Yönetimi,',
+        '',
+        'Aşağıdaki kamusal bildirim notunun kontrol edilerek ilgili kuruma iletilmesini rica ederim:',
+        'Hedef Kurum E-postası: ${(targetInstEmail != null && targetInstEmail.isNotEmpty) ? targetInstEmail : 'Kurumlar listesinden kontrol ediniz'}',
+      ]);
+    } else {
+      lines.addAll([
+        'Sayın Yetkili,',
+        '',
+        'Aşağıdaki kayıt vatandaş gözlemi olarak bilginize sunulmuştur:',
+      ]);
+    }
+    lines.addAll([
+      'Kurum: ${item.institution}',
+      'Kayıt Kodu: ${item.code} | Özet: ${item.seal}',
+      'Tür / Kategori: $kindLabel / ${item.category}',
+      'İlçe: ${item.district}',
+      'Tarih: ${fmtDate(item.createdAt)}',
+      'Açıklama: $safeDesc',
+    ]);
+    if (item.lat != null && item.lng != null) {
+      final la = item.lat!.toStringAsFixed(6);
+      final lo = item.lng!.toStringAsFixed(6);
+      lines.add('Konum: https://www.openstreetmap.org/?mlat=$la&mlon=$lo#map=18/$la/$lo');
+    }
+    final siteLink = _siteIssueUrl(item);
+    if (siteLink.isNotEmpty) {
+      lines.add('Kayıt Bağlantısı: $siteLink');
+    }
+    if (includeSenderInfo && _hasOwnRegisteredContact) {
+      lines.add('');
+      lines.add('Bildiren (Kayıtlı Kullanıcı — Kendi Rızasıyla Eklendi):');
+      if (_regName.trim().isNotEmpty) lines.add('Ad Soyad: ${_regName.trim()}');
+      if (_regPhone.trim().isNotEmpty) lines.add('Telefon: ${_regPhone.trim()}');
+      if (_regEmail.trim().isNotEmpty) lines.add('E-posta: ${_regEmail.trim()}');
+      if (viaMaviGoz) {
+        lines.add('(Bilgilerimin bu bildirim kapsamında ilgili kuruma iletilmesine izin veriyorum.)');
+      }
+    }
+    if (item.imagePath != null || (item.imageUrl != null && item.imageUrl!.trim().startsWith('http'))) {
+      lines.add('');
+      lines.add('Not: E-posta taslağına fotoğraf otomatik eklenmez; göndermeden önce dilerseniz el ile ekleyebilirsiniz.');
+    }
+    lines.addAll([
+      '',
+      '---',
+      'Bu ileti maviGÖZ halkın sesi uygulaması üzerinden hazırlanmış ve gönderilmiştir.',
+      'maviGÖZ resmi bir devlet kurumu değildir ve herhangi bir kamu kurumunu temsil etmez.',
+      'Bu mesaj yalnızca bilgilendirme notudur; resmi evrak veya 3071 sayılı Kanun kapsamında resmi dilekçe niteliğinde değildir.',
+      'İçerik ve gönderim sorumluluğu gönderen kullanıcıya aittir.',
+    ]);
+    return lines.join('\n');
+  }
+
+  Uri? _buildMailtoUri(String email, {String? subject, String? body}) {
+    final cleanEmail = email.trim();
+    if (!isValidEmail(cleanEmail)) return null;
+    final params = <String>[];
+    if (subject != null && subject.isNotEmpty) {
+      params.add('subject=${Uri.encodeComponent(subject)}');
+    }
+    if (body != null && body.isNotEmpty) {
+      params.add('body=${Uri.encodeComponent(body)}');
+    }
+    final q = params.isEmpty ? '' : '?${params.join('&')}';
+    return Uri.tryParse('mailto:$cleanEmail$q');
+  }
+
+  void _copyInstitutionMessage(
+    IssueItem item, {
+    bool includeSenderInfo = false,
+    bool viaMaviGoz = false,
+    String? targetInstEmail,
+  }) {
+    if (_isGuest) return;
+    final subject = _buildInstitutionMessageSubject(item, viaMaviGoz: viaMaviGoz);
+    final body = _buildInstitutionMessageBody(
+      item,
+      includeSenderInfo: includeSenderInfo,
+      viaMaviGoz: viaMaviGoz,
+      targetInstEmail: targetInstEmail,
+    );
+    Clipboard.setData(ClipboardData(text: 'Konu: $subject\n\n$body'));
+    _snack('Metin kopyalandı (CİMER / WhatsApp / Çözüm Merkezi için hazır).');
+  }
+
+  Future<void> _launchEmailDraftChecked({
+    required String email,
+    required String targetLabel,
+    String? subject,
+    String? body,
+    VoidCallback? onCopyInstead,
+  }) async {
+    if (_isGuest) {
+      _snack('Misafir modunda e-posta özelliği kapalıdır.');
+      return;
+    }
+    final uri = _buildMailtoUri(email, subject: subject, body: body);
+    if (uri == null) {
+      _snack('Geçerli e-posta adresi bulunamadı.');
+      return;
+    }
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) {
+        Clipboard.setData(ClipboardData(text: body != null ? '$email\n\n$body' : email));
+        _snack('E-posta uygulaması açılamadı; adres ve metin kopyalandı.');
+      } else {
+        _snack('E-posta taslağı açıldı. Gönderim kullanıcıya aittir.');
+      }
+    } catch (_) {
+      Clipboard.setData(ClipboardData(text: body != null ? '$email\n\n$body' : email));
+      _snack('E-posta uygulaması açılamadı; adres ve metin kopyalandı.');
+    }
+  }
+
+  Future<void> _openInstitutionEmailDraft(IssueItem item) async {
+    if (_isGuest) return;
+    final instEmail = _emailFor(item.institution).trim();
+    final hasRelay = isValidEmail(_maviGozEmail);
+    final canIncludeOwn = _hasOwnRegisteredContact;
+    var includeSender = false;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setD) => AlertDialog(
+          title: const Text('E-posta Taslağı', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Kurum: ${item.institution}',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  instEmail.isNotEmpty
+                      ? 'Kurum E-postası: $instEmail'
+                      : 'Kurum e-postası henüz kayıtlı değil (Kurumlar sekmesinden ekleyebilir veya metni kopyalayabilirsiniz).',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: instEmail.isNotEmpty ? kDeepForest : Colors.orange.shade900,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (canIncludeOwn) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFF86EFAC)),
+                    ),
+                    child: CheckboxListTile(
+                      value: includeSender,
+                      activeColor: kDeepForest,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      title: const Text(
+                        'Kendi kayıtlı iletişim bilgilerimi (ad-soyad, telefon, e-posta) açık rızamla taslağa ekle',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: kDeepForest),
+                      ),
+                      onChanged: (v) => setD(() => includeSender = v ?? false),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  child: const Text(
+                    'Alt not otomatik eklenir:\n'
+                    '"Bu ileti maviGÖZ halkın sesi uygulaması üzerinden hazırlanmış ve gönderilmiştir. Resmi kurum değildir; 3071 sayılı Kanun kapsamında resmi dilekçe niteliğinde değildir."',
+                    style: TextStyle(fontSize: 10.5, height: 1.35, color: Colors.black87),
+                  ),
+                ),
+                if (hasRelay)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'maviGÖZ Mailine İlet seçilirse taslak $_maviGozEmail kutusuna gider; yönetici kontrol edip kuruma iletir.',
+                      style: TextStyle(fontSize: 10.5, color: Colors.grey.shade700),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Vazgeç'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(ctx, {'mode': 'copy', 'include': includeSender}),
+              icon: const Icon(Icons.copy, size: 15),
+              label: const Text('Metni Kopyala'),
+            ),
+            if (hasRelay)
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, {'mode': 'relay', 'include': includeSender}),
+                icon: const Icon(Icons.forward_to_inbox_outlined, size: 15),
+                label: const Text('maviGÖZ Mailine İlet'),
+              ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, {'mode': 'direct', 'include': includeSender}),
+              icon: const Icon(Icons.mail_outline, size: 15),
+              label: const Text('Kendi Mailimden Aç'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    final mode = result['mode']?.toString() ?? '';
+    final inc = result['include'] == true;
+
+    if (mode == 'copy') {
+      _copyInstitutionMessage(item, includeSenderInfo: inc);
+      return;
+    }
+    if (mode == 'relay' && hasRelay) {
+      final subject = _buildInstitutionMessageSubject(item, viaMaviGoz: true);
+      final body = _buildInstitutionMessageBody(
+        item,
+        includeSenderInfo: inc,
+        viaMaviGoz: true,
+        targetInstEmail: instEmail,
+      );
+      await _launchEmailDraftChecked(
+        email: _maviGozEmail.trim(),
+        targetLabel: 'maviGÖZ yönetimi',
+        subject: subject,
+        body: body,
+        onCopyInstead: () => _copyInstitutionMessage(
+          item,
+          includeSenderInfo: inc,
+          viaMaviGoz: true,
+          targetInstEmail: instEmail,
+        ),
+      );
+      return;
+    }
+
+    final subject = _buildInstitutionMessageSubject(item);
+    final body = _buildInstitutionMessageBody(item, includeSenderInfo: inc);
+    if (instEmail.isEmpty) {
+      Clipboard.setData(ClipboardData(text: 'Konu: $subject\n\n$body'));
+      _snack('${item.institution} için kayıtlı e-posta yok. Metin kopyalandı; Kurumlar sekmesinden e-posta ekleyebilirsiniz.');
+      return;
+    }
+    await _launchEmailDraftChecked(
+      email: instEmail,
+      targetLabel: item.institution,
+      subject: subject,
+      body: body,
+      onCopyInstead: () => _copyInstitutionMessage(item, includeSenderInfo: inc),
+    );
+  }
+
   Future<void> _syncWithWebsite({String? overrideUrl}) async {
     if (_syncingSite) return;
     if (overrideUrl != null) _siteUrl = overrideUrl.trim();
@@ -1367,6 +2334,7 @@ class _MainScreenState extends State<MainScreen> {
     var mailCount = 0;
     var issueCount = 0;
     var cmpCount = 0;
+    var guideCount = 0;
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1421,7 +2389,7 @@ class _MainScreenState extends State<MainScreen> {
             category: entry['category']?.toString().trim() ?? 'Altyapı',
             institution: entry['institution']?.toString().trim() ?? '$dist Belediyesi',
             description: desc,
-            alias: entry['alias']?.toString().trim() ?? 'Misafir',
+            alias: (entry['alias']?.toString().trim() ?? '').startsWith('Misafir #') || (entry['alias']?.toString().trim() ?? '').isEmpty ? 'Misafir' : entry['alias']!.toString().trim(),
             kind: entry['kind']?.toString() == 'request' ? 'request' : 'issue',
             createdAt: created,
             daysWaiting: days < 0 ? 0 : days,
@@ -1430,18 +2398,27 @@ class _MainScreenState extends State<MainScreen> {
             confirms: entry['confirms'] is num ? (entry['confirms'] as num).toInt() : 0,
             pressNotified: entry['pressNotified'] == true || days >= 7,
             imagePath: prev?.imagePath,
-            imageUrl: entry['imageUrl']?.toString().trim(),
+            imageUrl: entry['imageUrl']?.toString().trim() ?? prev?.imageUrl,
+            avatarPath: prev?.avatarPath,
+            privateContact: prev?.privateContact,
             blurZones: prev?.blurZones,
             lat: parseCoord(entry['lat']) ?? prev?.lat,
             lng: parseCoord(entry['lng']) ?? prev?.lng,
-            liveCamera: ev?['liveCamera'] == true,
-            gpsVerified: ev?['gpsMatched'] == true,
-            gpsAccuracy: parseCoord(ev?['gpsAccuracyMeters']),
+            liveCamera: ev?['liveCamera'] == true || (prev?.liveCamera ?? false),
+            gpsVerified: ev?['gpsMatched'] == true || (prev?.gpsVerified ?? false),
+            gpsAccuracy: parseCoord(ev?['gpsAccuracyMeters']) ?? prev?.gpsAccuracy,
             legalAccepted: entry['legalAccepted'] != false,
+            imageSuspicious: prev?.imageSuspicious ?? false,
+            imageCheckStatus: prev?.imageCheckStatus ?? 'Web Kaydı',
+            imageFindings: prev?.imageFindings,
             resolvedImagePath: prev?.resolvedImagePath,
             resolvedImageUrl: (resImgRaw != null && resImgRaw.isNotEmpty) ? resImgRaw : prev?.resolvedImageUrl,
             resolvedAt: DateTime.tryParse(entry['resolvedAt']?.toString() ?? '') ?? prev?.resolvedAt,
             resolvedPending: prev?.resolvedPending ?? false,
+            resolvedByAlias: prev?.resolvedByAlias,
+            resolvedGpsVerified: prev?.resolvedGpsVerified ?? false,
+            resolvedImageCheckStatus: prev?.resolvedImageCheckStatus ?? '',
+            resolvedImageFindings: prev?.resolvedImageFindings,
             resolvedNote: (resNoteRaw != null && resNoteRaw.isNotEmpty) ? resNoteRaw : prev?.resolvedNote,
             thanksCount: entry['thanksCount'] is num ? (entry['thanksCount'] as num).toInt() : (prev?.thanksCount ?? 0),
           );
@@ -1452,6 +2429,7 @@ class _MainScreenState extends State<MainScreen> {
           }
           issueCount++;
         }
+        if (issueCount > 0) await _saveIssues();
       }
     } catch (_) {}
 
@@ -1478,10 +2456,43 @@ class _MainScreenState extends State<MainScreen> {
       }
     } catch (_) {}
 
+    try {
+      final gUri = _normalizeUrl('$base/rehber.json?t=${DateTime.now().millisecondsSinceEpoch}');
+      final gBody = gUri != null ? await _httpGetBody(gUri) : null;
+      if (gBody != null) {
+        final decoded = jsonDecode(gBody);
+        if (decoded is List) {
+          final remoteGuide = <GuidePlace>[];
+          for (final entry in decoded) {
+            if (entry is! Map) continue;
+            final g = GuidePlace.fromMap(entry);
+            if (g.name.isEmpty || g.isExpired) continue;
+            remoteGuide.add(g);
+          }
+          if (remoteGuide.isNotEmpty) {
+            final hasReal = remoteGuide.any((x) => !x.isSample);
+            if (hasReal) {
+              _guidePlaces.removeWhere((x) => x.isSample);
+            }
+            for (final g in remoteGuide) {
+              final idx = _guidePlaces.indexWhere((x) => x.id == g.id);
+              if (idx >= 0) {
+                _guidePlaces[idx] = g;
+              } else {
+                _guidePlaces.add(g);
+              }
+              guideCount++;
+            }
+            await _saveGuidePlaces();
+          }
+        }
+      }
+    } catch (_) {}
+
     _lastSiteSync = fmtDate(DateTime.now());
     if (!mounted) return;
     setState(() => _syncingSite = false);
-    _snack('Eşitleme bitti: $issueCount bildirim/istek, $cmpCount güncel kampanya, $mailCount kurum e-postası.');
+    _snack('Eşitleme bitti: $issueCount bildirim/istek, $cmpCount kampanya, $guideCount rehber kaydı, $mailCount kurum e-postası.');
   }
 
   void _openSiteSettingsDialog() {
@@ -1641,17 +2652,18 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ),
         actions: [
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(right: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: const Color(0xFF042F2E), borderRadius: BorderRadius.circular(12)),
-              child: Text(
-                '$_myPoints puan',
-                style: const TextStyle(fontSize: 11, color: Color(0xFFA7F3D0), fontWeight: FontWeight.bold),
+          if (!_isGuest)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(right: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFF042F2E), borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  '$_myPoints puan',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFFA7F3D0), fontWeight: FontWeight.bold),
+                ),
               ),
             ),
-          ),
           IconButton(
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.shield_outlined, size: 21),
@@ -1782,12 +2794,12 @@ class _MainScreenState extends State<MainScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(22),
                   onTap: () => _openCreate(kind: 'issue'),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
+                        const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.camera_alt_outlined, color: Colors.white, size: 22),
@@ -1801,11 +2813,13 @@ class _MainScreenState extends State<MainScreen> {
                             ),
                           ],
                         ),
-                        SizedBox(height: 1),
+                        const SizedBox(height: 1),
                         Text(
-                          'Görüp geçme, bana ne deme, bildir!',
+                          _isGuest
+                              ? 'Kamusal sorun & istek • Yönetici onayıyla yayınlanır'
+                              : 'Görüp geçme, bana ne deme, bildir!',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFFE6F9F0), fontSize: 12.5, fontWeight: FontWeight.w500),
+                          style: const TextStyle(color: Color(0xFFE6F9F0), fontSize: 12, fontWeight: FontWeight.w500),
                         ),
                       ],
                     ),
@@ -1824,7 +2838,7 @@ class _MainScreenState extends State<MainScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
-                      onPressed: _openDiscover,
+                      onPressed: () => _openDiscover(),
                       icon: const Icon(Icons.explore_outlined, size: 19),
                       label: const Text('Keşfet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     ),
@@ -2166,7 +3180,10 @@ class _MainScreenState extends State<MainScreen> {
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => setState(() => _issues.removeWhere((x) => x.id == item.id)),
+                          onPressed: () {
+                            setState(() => _issues.removeWhere((x) => x.id == item.id));
+                            _saveIssues();
+                          },
                           child: const Text('Reddet', style: TextStyle(color: Colors.red)),
                         ),
                       ),
@@ -2224,7 +3241,23 @@ class _MainScreenState extends State<MainScreen> {
                               ],
                             ),
                           ),
-                          if (item.status == 'resolved')
+                          if (_isGuest)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: item.status == 'resolved' ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                item.status == 'resolved' ? '${item.thanksCount} teşekkür' : '${item.confirms} onay',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: item.status == 'resolved' ? const Color(0xFF14532D) : const Color(0xFF334155),
+                                ),
+                              ),
+                            )
+                          else if (item.status == 'resolved')
                             FilledButton.tonalIcon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFFDCFCE7),
@@ -2243,7 +3276,7 @@ class _MainScreenState extends State<MainScreen> {
                             ),
                         ],
                       ),
-                      if (item.status != 'resolved' && item.adminApproved && !item.resolvedPending)
+                      if (!_isGuest && item.status != 'resolved' && item.adminApproved && !item.resolvedPending)
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
@@ -2386,7 +3419,7 @@ class _MainScreenState extends State<MainScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     child: Text(
-                      '${mapItems.length} sorun/istek • Kampanyalar için Akış → Keşfet ekranını açın.',
+                      '${mapItems.length} sorun/istek • Eczane, gezi, restoran, kafe, otel ve AVM için Akış → Keşfet.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: kDeepForest),
                     ),
@@ -2437,9 +3470,9 @@ class _MainScreenState extends State<MainScreen> {
                       children: [
                         const Text('İLGİLİ YETKİLİ BİRİM', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: kDeepForest)),
                         Text(item.institution, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kDeepForest)),
-                        if (instEmail.isNotEmpty)
+                        if (!_isGuest && instEmail.isNotEmpty)
                           InkWell(
-                            onTap: () => _openExternalUrl('mailto:$instEmail'),
+                            onTap: () => _launchEmailDraftChecked(email: instEmail, targetLabel: item.institution),
                             child: Text(instEmail, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: kDeepForest)),
                           ),
                       ],
@@ -2504,35 +3537,40 @@ class _MainScreenState extends State<MainScreen> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Kurumlar (${list.length}) • $savedCount E-posta', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kDeepForest)),
-              FilledButton.icon(
-                onPressed: _addInstDialog,
-                icon: const Icon(Icons.add_business, size: 17),
-                label: const Text('Yetkili Kurum Ekle'),
+              Text(
+                _isGuest ? 'Kurumlar (${list.length})' : 'Kurumlar (${list.length}) • $savedCount E-posta',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kDeepForest),
               ),
+              if (!_isGuest)
+                FilledButton.icon(
+                  onPressed: _addInstDialog,
+                  icon: const Icon(Icons.add_business, size: 17),
+                  label: const Text('Yetkili Kurum Ekle'),
+                ),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
-                onPressed: _fetchingAllEmails ? null : _fetchAllInstEmails,
-                icon: const Icon(Icons.cloud_download_outlined, size: 16),
-                label: Text(_fetchingAllEmails ? 'Çekiliyor...' : 'Toplu E-posta Çek'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _openDirectoryUrlDialog,
-                icon: const Icon(Icons.link, size: 16),
-                label: const Text('Liste URL (JSON)'),
-              ),
-            ],
+        if (!_isGuest)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), foregroundColor: kDeepForest),
+                  onPressed: _fetchingAllEmails ? null : _fetchAllInstEmails,
+                  icon: const Icon(Icons.cloud_download_outlined, size: 16),
+                  label: Text(_fetchingAllEmails ? 'Çekiliyor...' : 'Toplu E-posta Çek'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _openDirectoryUrlDialog,
+                  icon: const Icon(Icons.link, size: 16),
+                  label: const Text('Liste URL (JSON)'),
+                ),
+              ],
+            ),
           ),
-        ),
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.all(12),
@@ -2582,57 +3620,62 @@ class _MainScreenState extends State<MainScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      InkWell(
-                        onTap: email.isNotEmpty ? () => _openExternalUrl('mailto:$email') : null,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFA7F3D0)),
-                          ),
-                          child: Text(
-                            email.isNotEmpty ? email : 'E-posta kayıtlı değil • İnternetten çekin veya düzenleyin.',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: email.isNotEmpty ? FontWeight.bold : FontWeight.normal,
-                              color: email.isNotEmpty ? kDeepForest : Colors.grey.shade700,
+                      if (!_isGuest) ...[
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: email.isNotEmpty ? () => _launchEmailDraftChecked(email: email, targetLabel: inst.name) : null,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0FDF4),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFA7F3D0)),
+                            ),
+                            child: Text(
+                              email.isNotEmpty ? email : 'E-posta kayıtlı değil • İnternetten çekin veya düzenleyin.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: email.isNotEmpty ? FontWeight.bold : FontWeight.normal,
+                                color: email.isNotEmpty ? kDeepForest : Colors.grey.shade700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          TextButton.icon(
-                            onPressed: isBusy ? null : () => _fetchSingleInstEmail(inst.name),
-                            icon: const Icon(Icons.travel_explore, size: 15),
-                            label: Text(isBusy ? 'Taranıyor...' : 'İnternetten Çek', style: const TextStyle(fontSize: 12)),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _openEditInstContactDialog(inst.name),
-                            icon: const Icon(Icons.edit_outlined, size: 15),
-                            label: const Text('Düzenle', style: TextStyle(fontSize: 12)),
-                          ),
-                          if (email.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: email));
-                                _snack('Kopyalandı: $email');
-                              },
-                              icon: const Icon(Icons.copy, size: 15),
-                              label: const Text('Kopyala', style: TextStyle(fontSize: 12)),
-                            ),
-                          if (webUrl.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () => _openExternalUrl(webUrl),
-                              icon: const Icon(Icons.open_in_new, size: 15),
-                              label: const Text('Site', style: TextStyle(fontSize: 12)),
-                            ),
-                        ],
-                      ),
+                      ],
+                      if (!_isGuest || webUrl.isNotEmpty)
+                        Wrap(
+                          spacing: 6,
+                          children: [
+                            if (!_isGuest) ...[
+                              TextButton.icon(
+                                onPressed: isBusy ? null : () => _fetchSingleInstEmail(inst.name),
+                                icon: const Icon(Icons.travel_explore, size: 15),
+                                label: Text(isBusy ? 'Taranıyor...' : 'İnternetten Çek', style: const TextStyle(fontSize: 12)),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _openEditInstContactDialog(inst.name),
+                                icon: const Icon(Icons.edit_outlined, size: 15),
+                                label: const Text('Düzenle', style: TextStyle(fontSize: 12)),
+                              ),
+                              if (email.isNotEmpty)
+                                TextButton.icon(
+                                  onPressed: () {
+                                    Clipboard.setData(ClipboardData(text: email));
+                                    _snack('Kopyalandı: $email');
+                                  },
+                                  icon: const Icon(Icons.copy, size: 15),
+                                  label: const Text('Kopyala', style: TextStyle(fontSize: 12)),
+                                ),
+                            ],
+                            if (webUrl.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () => _openExternalUrl(webUrl),
+                                icon: const Icon(Icons.open_in_new, size: 15),
+                                label: const Text('Site', style: TextStyle(fontSize: 12)),
+                              ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -2691,8 +3734,8 @@ class _MainScreenState extends State<MainScreen> {
     final leaders = [
       {'name': 'KentGozcusu', 'pts': 145, 'mode': AccountMode.registered},
       {'name': 'ModaSakin', 'pts': 110, 'mode': AccountMode.registered},
-      {'name': _currentAlias, 'pts': _myPoints, 'mode': _accountMode},
-      {'name': 'Misafir #9104', 'pts': 65, 'mode': AccountMode.guest},
+      if (_accountMode == AccountMode.registered)
+        {'name': _currentAlias, 'pts': _myPoints, 'mode': AccountMode.registered},
     ];
     leaders.sort((a, b) => (b['pts'] as int).compareTo(a['pts'] as int));
 
@@ -2740,7 +3783,9 @@ class _MainScreenState extends State<MainScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${_modeLabel(_accountMode)} • ${rankTitle(_myPoints)}',
+                        _isGuest
+                            ? '2 • Misafir (Kayıt, puan ve mail yok)'
+                            : '${_modeLabel(_accountMode)} • ${rankTitle(_myPoints)}',
                         style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 12),
                       ),
                     ],
@@ -2848,6 +3893,35 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
         ),
+        if (_accountMode == AccountMode.guest)
+          Card(
+            margin: const EdgeInsets.only(top: 10),
+            color: const Color(0xFFFFF7ED),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: Color(0xFFFB923C)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Misafir Modu (Kayıtsız)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF9A3412)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '• Misafir için kayıt, profil, takip kodu veya kişisel bilgi yoktur.\n'
+                    '• Kamusal sorun bildirimi ve istek gönderebilirsiniz (yazarak veya konuşarak); yönetici onayından sonra yayınlanır.\n'
+                    '• Puan, sıralama, onay/teşekkür, çözüm fotoğrafı ve e-posta yoktur; yayınlanan kamusal sorun ve istekler görünür.\n'
+                    '• Metinde T.C., telefon, e-posta veya plaka varsa otomatik gizlenir.',
+                    style: TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF7C2D12)),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (_accountMode == AccountMode.registered)
           Card(
             margin: const EdgeInsets.only(top: 10),
@@ -2915,23 +3989,25 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
           ),
-        const SizedBox(height: 12),
-        const Text('En Aktif Vatandaş Denetçileri', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kDeepForest)),
-        ...leaders.map(
-          (u) => ListTile(
-            dense: true,
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _dot(_modeColor(u['mode'] as AccountMode), size: 10),
-                const SizedBox(width: 6),
-                const Icon(Icons.emoji_events, color: kDeepForest, size: 19),
-              ],
+        if (!_isGuest) ...[
+          const SizedBox(height: 12),
+          const Text('En Aktif Vatandaş Denetçileri', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: kDeepForest)),
+          ...leaders.map(
+            (u) => ListTile(
+              dense: true,
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _dot(_modeColor(u['mode'] as AccountMode), size: 10),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.emoji_events, color: kDeepForest, size: 19),
+                ],
+              ),
+              title: Text(u['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(rankTitle(u['pts'] as int), style: const TextStyle(fontSize: 11)),
             ),
-            title: Text(u['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(rankTitle(u['pts'] as int), style: const TextStyle(fontSize: 11)),
           ),
-        ),
+        ],
         const Divider(),
         Card(
           color: const Color(0xFFF0FDF4),
@@ -2951,9 +4027,10 @@ class _MainScreenState extends State<MainScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _siteBaseUrl().isNotEmpty
-                      ? '${_siteBaseUrl()}${_lastSiteSync.isNotEmpty ? '\nSon eşitleme: $_lastSiteSync' : ''}'
-                      : 'Henüz web sitesi bağlanmadı.',
+                  (_siteBaseUrl().isNotEmpty
+                          ? '${_siteBaseUrl()}${_lastSiteSync.isNotEmpty ? '\nSon eşitleme: $_lastSiteSync' : ''}'
+                          : 'Henüz web sitesi bağlanmadı.') +
+                      (isValidEmail(_maviGozEmail) ? '\nmaviGÖZ iletim maili: $_maviGozEmail' : ''),
                   style: TextStyle(fontSize: 11, color: Colors.grey.shade800),
                 ),
                 const SizedBox(height: 6),
@@ -2971,12 +4048,13 @@ class _MainScreenState extends State<MainScreen> {
                       icon: const Icon(Icons.cloud_sync_outlined, size: 15),
                       label: Text(_syncingSite ? 'Eşitleniyor...' : 'Siteden Güncelle', style: const TextStyle(fontSize: 12)),
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-                      onPressed: _openSiteSettingsDialog,
-                      icon: const Icon(Icons.settings, size: 15),
-                      label: const Text('Site Ayarı', style: TextStyle(fontSize: 12)),
-                    ),
+                    if (!_isGuest)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                        onPressed: _openSiteSettingsDialog,
+                        icon: const Icon(Icons.settings, size: 15),
+                        label: const Text('Site Ayarı', style: TextStyle(fontSize: 12)),
+                      ),
                     if (_siteBaseUrl().isNotEmpty)
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
@@ -2984,6 +4062,24 @@ class _MainScreenState extends State<MainScreen> {
                         icon: const Icon(Icons.open_in_new, size: 15),
                         label: const Text('Siteyi Aç', style: TextStyle(fontSize: 12)),
                       ),
+                    if (_admin) ...[
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                        onPressed: _openMaviGozEmailDialog,
+                        icon: const Icon(Icons.alternate_email, size: 15),
+                        label: const Text('maviGÖZ Mail', style: TextStyle(fontSize: 12)),
+                      ),
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.amber.shade100,
+                          foregroundColor: Colors.brown.shade900,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: _exportApprovedPublicJson,
+                        icon: const Icon(Icons.code, size: 15),
+                        label: const Text('Onaylıları JSON Kopyala', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -2998,11 +4094,12 @@ class _MainScreenState extends State<MainScreen> {
             style: TextStyle(fontSize: 11, color: kDeepForest, fontWeight: FontWeight.w600),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.delete_forever, color: Colors.red),
-          title: const Text('Hesabımı Kalıcı Olarak Sil', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
-          subtitle: const Text('Ad soyad, telefon, nick, e-posta ve profil resmini sil', style: TextStyle(fontSize: 11)),
-          onTap: () => showDialog(
+        if (_accountMode == AccountMode.registered || _regName.isNotEmpty || _regPhone.isNotEmpty || _regNick.isNotEmpty)
+          ListTile(
+            leading: const Icon(Icons.delete_forever, color: Colors.red),
+            title: const Text('Hesabımı Kalıcı Olarak Sil', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+            subtitle: const Text('Ad soyad, telefon, nick, e-posta ve profil resmini sil', style: TextStyle(fontSize: 11)),
+            onTap: () => showDialog(
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Hesabı Sil'),
@@ -3026,6 +4123,10 @@ class _MainScreenState extends State<MainScreen> {
                       _accountMode = AccountMode.guest;
                     });
                     await _saveAccount();
+                    try {
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.remove(_kUserStateKey);
+                    } catch (_) {}
                     _snack('Hesap verileriniz temizlendi.');
                   },
                   child: const Text('Sil'),
