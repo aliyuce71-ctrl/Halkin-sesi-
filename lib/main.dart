@@ -2621,22 +2621,7 @@ class _MainScreenState extends State<MainScreen> {
                       'halkın sesi',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: Color(0xFFD1FAE5), fontWeight: FontWeight.w400),
-    title: InkWell(
-    onTap: _onHeaderDistrictTap,
-    child: Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Image.asset(
-        'assets/icon/mavigoz_logo.png',
-        width: 26,
-        height: 26,
-        fit: BoxFit.contain,
-      ),
-      const SizedBox(width: 8),
-      // Mevcut ilçe / başlık widget'ın burada kalsın
-    ],
-  ),
-),
+ 
                     ),
                   ),
                   if (_admin) ...[
