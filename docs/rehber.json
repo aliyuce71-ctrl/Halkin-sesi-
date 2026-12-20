@@ -1,0 +1,59 @@
+[
+  {
+    "id": "gp_tpl_gezi",
+    "category": "gezi",
+    "name": "Örnek Gezi Yeri (Şablon)",
+    "description": "Canlı liste için Keşfet → Gezi Yerleri haritasını açın; kalıcı kayıtları rehber.json ile ekleyin.",
+    "district": "Arnavutköy",
+    "lat": 41.1864,
+    "lng": 28.7426,
+    "hours": "Her gün",
+    "isSample": true,
+    "adminApproved": true
+  },
+  {
+    "id": "gp_tpl_restoran",
+    "category": "restoran",
+    "name": "Örnek Restoran (Şablon)",
+    "description": "Canlı liste için Keşfet → Restoranlar haritasını açın.",
+    "district": "Arnavutköy",
+    "lat": 41.1846,
+    "lng": 28.7392,
+    "isSample": true,
+    "adminApproved": true
+  },
+  {
+    "id": "gp_tpl_kafe",
+    "category": "kafe",
+    "name": "Örnek Kafe (Şablon)",
+    "description": "Canlı liste için Keşfet → Kafeler haritasını açın.",
+    "district": "Arnavutköy",
+    "lat": 41.1832,
+    "lng": 28.7438,
+    "isSample": true,
+    "adminApproved": true
+  },
+  {
+    "id": "gp_tpl_otel",
+    "category": "otel",
+    "name": "Örnek Otel (Şablon)",
+    "description": "Canlı liste için Keşfet → Oteller haritasını açın.",
+    "district": "Arnavutköy",
+    "lat": 41.1881,
+    "lng": 28.7376,
+    "isSample": true,
+    "adminApproved": true
+  },
+  {
+    "id": "gp_tpl_avm",
+    "category": "avm",
+    "name": "Örnek Alışveriş Merkezi (Şablon)",
+    "description": "Canlı liste için Keşfet → Alışveriş Merkezleri haritasını açın.",
+    "district": "Arnavutköy",
+    "lat": 41.1852,
+    "lng": 28.746,
+    "hours": "10:00–22:00",
+    "isSample": true,
+    "adminApproved": true
+  }
+]
