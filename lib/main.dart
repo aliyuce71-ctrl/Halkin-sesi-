@@ -108,7 +108,8 @@ class _HomeShellState extends State<HomeShell> {
               width: 26,
               height: 26,
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
             ),
             const SizedBox(width: 8),
             const Text('maviGÖZ'),
