@@ -3,17 +3,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class LegalConfig {
-  static const String currentNoticeVersion = '2026-12-v2';
-  static const String prefsAcceptedKey = 'mavigoz_legal_accepted_v2';
+  static const String currentNoticeVersion = '2026-12-v3';
+  static const String prefsAcceptedKey = 'mavigoz_legal_accepted_v3';
 
-  static const String providerTitle = 'maviGOZ Yerel Katilim Platformu';
+  static const String providerTitle = 'maviGÖZ Yerel Katılım Platformu';
   static const String contactEmail = 'iletisim@mavigoz.org';
   static const String kvkkEmail = 'kvkk@mavigoz.org';
   static const String abuseEmail = 'bildirim@mavigoz.org';
   static const String privacyUrl =
       'https://aliyuce71-ctrl.github.io/Halkin-sesi-/privacy.html';
   static const String retentionPolicy =
-      'Konum ve gorsel verileri pilot sureci boyunca en fazla 180 gun; guvenlik kayitlari yasal sinirda saklanir.';
+      'Konum ve görsel verileri pilot süreci boyunca en fazla 180 gün; güvenlik kayıtları yasal sınırda saklanır.';
 }
 
 class LegalGate extends StatefulWidget {
@@ -99,7 +99,7 @@ class _LegalNoticeScreenState extends State<LegalNoticeScreen> {
           const _InfoCard(
             title: 'KVKK m.10 Aydınlatma Metni',
             text:
-                'Toplanan veriler: konum (izinle), kamera/fotoğraf, sesli girdi, yerel tercihler ve gönderilen içerikler. '
+                'Toplanan veriler: konum (izinle), kamera/fotoğraf, yerel tercihler ve gönderilen içerikler. '
                 'Amaç: yerel sorun bildirimi, Sorun Haritası ve hizmet takibi. '
                 'Saklama: ${LegalConfig.retentionPolicy} '
                 'Başvuru: ${LegalConfig.kvkkEmail}.',
@@ -107,14 +107,14 @@ class _LegalNoticeScreenState extends State<LegalNoticeScreen> {
           const _InfoCard(
             title: 'KVKK m.9 / m.12 Harici Kaynaklar',
             text:
-                'Harita karoları, ses tanıma ve barındırma isteklerinde IP/teknik veri yurt dışına çıkabilir. '
+                'Harita karoları ve barındırma isteklerinde IP/teknik veri yurt dışına çıkabilir. '
                 'Reklam veya oturum kaydı SDK’sı yoktur. Not: 17.092.242 TL Kurul veri güvenliği uygulamasındaki üst sınırdır.',
           ),
           const _InfoCard(
             title: '5651 Yer Sağlayıcı & 5846 Telif Kaldırma',
             text:
                 'Yer sağlayıcı iletişim: ${LegalConfig.contactEmail}. '
-                'Telif/hukuka aykırılık bildirimleri ${LegalConfig.abuseEmail} üzerinden incelenir.',
+                'Telif ve hukuka aykırılık bildirimleri ${LegalConfig.abuseEmail} üzerinden incelenir.',
           ),
           const _InfoCard(
             title: '6502 ve 6563 Kapsam Beyanı',
@@ -133,7 +133,7 @@ class _LegalNoticeScreenState extends State<LegalNoticeScreen> {
               OutlinedButton.icon(
                 onPressed: () => _openMail(
                   LegalConfig.abuseEmail,
-                  'maviGOZ 5651/5846 Bildirim',
+                  'maviGÖZ 5651/5846 Bildirim',
                 ),
                 icon: const Icon(Icons.flag_outlined),
                 label: const Text('İçerik / Telif Bildir'),
@@ -210,7 +210,8 @@ class _ContentModerationSheetState extends State<ContentModerationSheet> {
       path: LegalConfig.abuseEmail,
       queryParameters: {
         'subject': 'Kaldırma Talebi [${widget.targetId}] - $_reason',
-        'body': 'İçerik ID: ${widget.targetId}\nGerekçe: $_reason\nDetay: ${_note.text}',
+        'body':
+            'İçerik ID: ${widget.targetId}\nGerekçe: $_reason\nDetay: ${_note.text}',
       },
     );
     if (await canLaunchUrl(uri)) {
@@ -235,11 +236,20 @@ class _ContentModerationSheetState extends State<ContentModerationSheet> {
           const Text('İçerik Şikâyeti / Telif Kaldırma'),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            initialValue: _reason,
+            value: _reason,
             items: const [
-              DropdownMenuItem(value: '5846 Telif Hakkı İhlali', child: Text('5846 Telif Hakkı İhlali')),
-              DropdownMenuItem(value: '5651 Hukuka Aykırı İçerik', child: Text('5651 Hukuka Aykırı İçerik')),
-              DropdownMenuItem(value: 'KVKK Kişisel Veri İhlali', child: Text('KVKK Kişisel Veri İhlali')),
+              DropdownMenuItem(
+                value: '5846 Telif Hakkı İhlali',
+                child: Text('5846 Telif Hakkı İhlali'),
+              ),
+              DropdownMenuItem(
+                value: '5651 Hukuka Aykırı İçerik',
+                child: Text('5651 Hukuka Aykırı İçerik'),
+              ),
+              DropdownMenuItem(
+                value: 'KVKK Kişisel Veri İhlali',
+                child: Text('KVKK Kişisel Veri İhlali'),
+              ),
             ],
             onChanged: (v) => setState(() => _reason = v ?? _reason),
           ),
@@ -253,7 +263,10 @@ class _ContentModerationSheetState extends State<ContentModerationSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton(onPressed: _submit, child: const Text('Bildirim Gönder')),
+          FilledButton(
+            onPressed: _submit,
+            child: const Text('Bildirim Gönder'),
+          ),
         ],
       ),
     );
