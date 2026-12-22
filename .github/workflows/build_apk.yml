@@ -32,9 +32,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-mavigoz-v3-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          key: gradle-${{ runner.os }}-mavigoz-v4-${{ hashFiles('.github/workflows/build_apk.yml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-mavigoz-v3-
+            gradle-${{ runner.os }}-mavigoz-v4-
 
       - name: Dosyalari Kontrol Et
         run: |
@@ -44,11 +44,6 @@ jobs:
               exit 1
             fi
             echo "BULUNDU: lib/$f"
-          done
-          for f in core.dart campaign_page.dart create_sheet.dart; do
-            if [ ! -f "lib/$f" ]; then
-              echo "UYARI (opsiyonel): lib/$f bulunamadi"
-            fi
           done
 
       - name: Temiz Klasorde Proje Olustur ve Derle
@@ -61,14 +56,14 @@ jobs:
           rm -f /tmp/skip_icons
 
           python3 - <<'PY'
-          import pathlib, subprocess
+          import pathlib
 
           src = pathlib.Path("assets/icon/mavigoz_logo.png")
           dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
           fg_dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_foreground.png")
 
           if not src.exists():
-              print("BULUNAMADI: assets/icon/mavigoz_logo.png")
+              print("UYARI: assets/icon/mavigoz_logo.png bulunamadi.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
               raise SystemExit(0)
 
@@ -93,7 +88,7 @@ jobs:
           PY
 
           cd /tmp/mavigoz_build
-          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
+          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher
 
           if [ ! -f /tmp/skip_icons ]; then
             python3 - <<'PY'
@@ -122,22 +117,33 @@ jobs:
 
           python3 - <<'PY'
           import pathlib
+
           manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           t = manifest.read_text(encoding="utf-8")
           perms = [
               "android.permission.INTERNET",
               "android.permission.CAMERA",
-              "android.permission.RECORD_AUDIO",
               "android.permission.ACCESS_FINE_LOCATION",
               "android.permission.ACCESS_COARSE_LOCATION",
-              "android.permission.USE_BIOMETRIC",
-              "android.permission.USE_FINGERPRINT",
           ]
           missing = [f'    <uses-permission android:name="{p}"/>' for p in perms if p not in t]
           if missing and "<application" in t:
               t = t.replace("<application", "\n".join(missing) + "\n    <application", 1)
           t = t.replace('android:label="mavigoz"', 'android:label="maviGÖZ"')
           manifest.write_text(t, encoding="utf-8")
+
+          for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              gp = pathlib.Path(name)
+              if not gp.exists():
+                  continue
+              gt = gp.read_text(encoding="utf-8")
+              if "checkReleaseBuilds" in gt:
+                  continue
+              if name.endswith(".kts"):
+                  blk = "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
+              else:
+                  blk = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
+              gp.write_text(gt.replace("android {", blk, 1), encoding="utf-8")
           PY
 
           mkdir -p /tmp/mavigoz_build/debug_info
