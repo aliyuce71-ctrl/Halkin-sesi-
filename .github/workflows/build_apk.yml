@@ -32,9 +32,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-mavigoz-v4-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          key: gradle-${{ runner.os }}-mavigoz-v5-${{ hashFiles('.github/workflows/build_apk.yml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-mavigoz-v4-
+            gradle-${{ runner.os }}-mavigoz-v5-
 
       - name: Dosyalari Kontrol Et
         run: |
@@ -50,7 +50,9 @@ jobs:
         run: |
           rm -rf /tmp/mavigoz_build
           flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
-          cp lib/*.dart /tmp/mavigoz_build/lib/
+
+          # Sadece temiz yeni dosyalari kopyala (eski create_sheet/campaign_page/core hatalarini engeller)
+          cp lib/main.dart lib/legal_compliance.dart /tmp/mavigoz_build/lib/
 
           mkdir -p /tmp/mavigoz_build/assets/icon
           rm -f /tmp/skip_icons
@@ -88,7 +90,7 @@ jobs:
           PY
 
           cd /tmp/mavigoz_build
-          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher
+          flutter pub add image_picker shared_preferences url_launcher
 
           if [ ! -f /tmp/skip_icons ]; then
             python3 - <<'PY'
