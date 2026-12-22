@@ -449,7 +449,7 @@ class _CreateSheetState extends State<CreateSheet> {
       await VoiceInputService.instance.stopFor(this);
       if (mounted) setState(() => _listening = false);
     }
-    final f = await _picker.pickImage(source: ImageSource.camera);
+    final f = await _picker.pickImage(source: ImageSource.camera, maxWidth: 960, maxHeight: 960, imageQuality: 45);
     if (f == null || !mounted) return;
     setState(() => _checkingImg = true);
     final res = await inspectImageAuthenticity(f.path);
@@ -1060,7 +1060,7 @@ class _ResolutionSheetState extends State<ResolutionSheet> {
       await VoiceInputService.instance.stopFor(this);
       if (mounted) setState(() => _listening = false);
     }
-    final f = await _picker.pickImage(source: ImageSource.camera);
+    final f = await _picker.pickImage(source: ImageSource.camera, maxWidth: 960, maxHeight: 960, imageQuality: 45);
     if (f == null || !mounted) return;
     setState(() => _checking = true);
     final res = await inspectImageAuthenticity(f.path);
