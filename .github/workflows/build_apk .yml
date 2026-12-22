@@ -1,0 +1,201 @@
+name: maviGOZ Android APK Uret
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kodlari Cek
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter Kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Gradle Onbellegi
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-mavigoz-v9-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-mavigoz-v9-
+
+      - name: Dosyalari Kontrol Et
+        run: |
+          for f in main.dart core.dart campaign_page.dart create_sheet.dart legal_compliance.dart; do
+            if [ ! -f "lib/$f" ]; then
+              echo "EKSIK DOSYA: lib/$f"
+              exit 1
+            fi
+          done
+          if [ ! -f "assets/icon/mavigoz_logo.png" ]; then
+            echo "EKSIK LOGO: assets/icon/mavigoz_logo.png bulunamadi!"
+            exit 1
+          fi
+          echo "Tum dosyalar ve logo hazir."
+
+      - name: Temiz Klasorde Proje Olustur ve Derle
+        run: |
+          python3 -m pip install --quiet pillow || true
+
+          rm -rf /tmp/mavigoz_build
+          flutter create --org org.mavigoz --project-name mavigoz /tmp/mavigoz_build
+          cp lib/*.dart /tmp/mavigoz_build/lib/
+
+          mkdir -p /tmp/mavigoz_build/assets/icon
+
+          python3 - <<'PY'
+          import pathlib, shutil
+
+          src = pathlib.Path("assets/icon/mavigoz_logo.png")
+          in_app_dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
+          launcher_src = pathlib.Path("/tmp/mavigoz_launcher.png")
+          fg_dst = pathlib.Path("/tmp/mavigoz_foreground.png")
+          splash_dst = pathlib.Path("/tmp/mavigoz_splash.png")
+
+          head = src.read_bytes()[:128]
+          if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
+              raise SystemExit("HATA: assets/icon/mavigoz_logo.png gecerli bir PNG degil.")
+
+          try:
+              from PIL import Image
+              base = Image.open(src).convert("RGBA")
+              # 1) Baslatici ikonu (1024x1024)
+              base.resize((1024, 1024), Image.Resampling.LANCZOS).save(launcher_src, format="PNG")
+              # 2) Adaptive icon foreground (kesilmemesi icin ortalanmis 640x640)
+              canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+              resized = base.resize((640, 640), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(resized, (192, 192))
+              canvas.save(fg_dst, format="PNG")
+              # 3) Acilis ekrani (Splash) icin ortalanmis 512x512 logo
+              base.resize((512, 512), Image.Resampling.LANCZOS).save(splash_dst, format="PNG", optimize=True)
+              # 4) Uygulama ici kucuk logo (192x192)
+              base.resize((192, 192), Image.Resampling.LANCZOS).save(in_app_dst, format="PNG", optimize=True)
+              print("Logo, adaptive icon ve acilis ekrani hazirlandi:", base.size)
+          except Exception as e:
+              print("PIL yedek kopya kullaniliyor:", e)
+              shutil.copy2(src, in_app_dst)
+              shutil.copy2(src, launcher_src)
+              shutil.copy2(src, fg_dst)
+              shutil.copy2(src, splash_dst)
+          PY
+
+          cd /tmp/mavigoz_build
+          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
+
+          python3 - <<'PY'
+          import pathlib
+          pubspec = pathlib.Path("pubspec.yaml")
+          pt = pubspec.read_text(encoding="utf-8")
+          if "assets/icon/mavigoz_logo.png" not in pt:
+              target = "  uses-material-design: true\n"
+              replacement = "  uses-material-design: true\n  assets:\n    - assets/icon/mavigoz_logo.png\n"
+              pt = pt.replace(target, replacement, 1) if target in pt else pt + "\nflutter:\n  assets:\n    - assets/icon/mavigoz_logo.png\n"
+              pubspec.write_text(pt, encoding="utf-8")
+          PY
+
+          # 1. Uygulama ikonunu maviGOZ logosu yap (Flutter ikonunu kaldirir)
+          flutter pub add --dev flutter_launcher_icons
+          cat <<'EOF' > flutter_launcher_icons.yaml
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "/tmp/mavigoz_launcher.png"
+            adaptive_icon_background: "#FFFFFF"
+            adaptive_icon_foreground: "/tmp/mavigoz_foreground.png"
+            min_sdk_android: 21
+          EOF
+          dart run flutter_launcher_icons
+
+          # 2. Acilis ekranini (Splash Screen - Android 12+ dahil) maviGOZ logosu yap
+          flutter pub add --dev flutter_native_splash
+          cat <<'EOF' > flutter_native_splash.yaml
+          flutter_native_splash:
+            color: "#FFFFFF"
+            image: "/tmp/mavigoz_splash.png"
+            android: true
+            ios: false
+            web: false
+            android_12:
+              color: "#FFFFFF"
+              image: "/tmp/mavigoz_splash.png"
+              icon_background_color: "#FFFFFF"
+          EOF
+          dart run flutter_native_splash:create --path=flutter_native_splash.yaml
+
+          python3 - <<'PY'
+          import pathlib
+
+          manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          t = manifest.read_text(encoding="utf-8")
+          perms = [
+              "android.permission.INTERNET",
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.USE_BIOMETRIC",
+              "android.permission.USE_FINGERPRINT",
+          ]
+          missing = [f'    <uses-permission android:name="{p}"/>' for p in perms if p not in t]
+          if missing and "<application" in t:
+              t = t.replace("<application", "\n".join(missing) + "\n    <application", 1)
+          t = t.replace('android:label="mavigoz"', 'android:label="maviGÖZ"')
+          manifest.write_text(t, encoding="utf-8")
+
+          for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              gp = pathlib.Path(name)
+              if not gp.exists():
+                  continue
+              gt = gp.read_text(encoding="utf-8")
+              if "checkReleaseBuilds" not in gt:
+                  if name.endswith(".kts"):
+                      blk = "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
+                  else:
+                      blk = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
+                  gt = gt.replace("android {", blk, 1)
+
+              if name.endswith(".kts"):
+                  if "isMinifyEnabled" not in gt and "release {" in gt:
+                      gt = gt.replace(
+                          "release {",
+                          "release {\n            isMinifyEnabled = true\n            isShrinkResources = true",
+                          1,
+                      )
+              else:
+                  if "minifyEnabled" not in gt and "release {" in gt:
+                      gt = gt.replace(
+                          "release {",
+                          "release {\n            minifyEnabled true\n            shrinkResources true",
+                          1,
+                      )
+              gp.write_text(gt, encoding="utf-8")
+          PY
+
+          mkdir -p /tmp/mavigoz_build/debug_info
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib
+          flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info
+          ls -lh /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: APK Dosyasini Indirmeye Hazirla
+        uses: actions/upload-artifact@v4
+        with:
+          name: mavigoz-apk
+          path: /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
