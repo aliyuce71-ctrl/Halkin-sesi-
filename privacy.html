@@ -1,1 +1,16 @@
 
+OWNER="aliyuce71-ctrl"
+REPO="Halkin-sesi-"
+TOKEN="YOUR_GITHUB_PAT"
+
+while true; do
+  IDS=$(curl -sH "Authorization: Bearer $TOKEN" \
+    "https://api.github.com/repos/$OWNER/$REPO/actions/runs?per_page=100" \
+    | jq -r '.workflow_runs[].id')
+  [ -z "$IDS" ] && break
+  for id in $IDS; do
+    curl -s -X DELETE -H "Authorization: Bearer $TOKEN" \
+      "https://api.github.com/repos/$OWNER/$REPO/actions/runs/$id" > /dev/null
+    echo "Silindi: $id"
+  done
+done
