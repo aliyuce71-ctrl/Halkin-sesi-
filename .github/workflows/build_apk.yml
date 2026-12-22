@@ -32,23 +32,23 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-mavigoz-v2-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          key: gradle-${{ runner.os }}-mavigoz-v3-${{ hashFiles('.github/workflows/build_apk.yml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-mavigoz-v2-
-
-      - name: Maven Central Yansisi
-        run: |
-          mkdir -p ~/.gradle/init.d
-          printf 'gradle.beforeSettings{s->s.pluginManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};gradlePluginPortal();google();mavenCentral()};try{s.dependencyResolutionManagement.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\ngradle.beforeProject{p->try{p.buildscript.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){};try{p.repositories{maven{url="https://maven-central.storage-download.googleapis.com/maven2/"};google();mavenCentral()}}catch(Exception ignored){}}\n' > ~/.gradle/init.d/mirror.gradle
+            gradle-${{ runner.os }}-mavigoz-v3-
 
       - name: Dosyalari Kontrol Et
         run: |
-          for f in core.dart campaign_page.dart create_sheet.dart main.dart; do
+          for f in main.dart legal_compliance.dart; do
             if [ ! -f "lib/$f" ]; then
               echo "EKSIK DOSYA: lib/$f"
               exit 1
             fi
             echo "BULUNDU: lib/$f"
+          done
+          for f in core.dart campaign_page.dart create_sheet.dart; do
+            if [ ! -f "lib/$f" ]; then
+              echo "UYARI (opsiyonel): lib/$f bulunamadi"
+            fi
           done
 
       - name: Temiz Klasorde Proje Olustur ve Derle
@@ -68,58 +68,28 @@ jobs:
           fg_dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_foreground.png")
 
           if not src.exists():
-              print("UYARI: assets/icon/mavigoz_logo.png bulunamadi.")
+              print("BULUNAMADI: assets/icon/mavigoz_logo.png")
               pathlib.Path("/tmp/skip_icons").write_text("1")
               raise SystemExit(0)
 
           head = src.read_bytes()[:128]
           if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
-              print("UYARI: mavigoz_logo.png gecerli bir gorsel degil (LFS/HTML/JSON).")
-              pathlib.Path("/tmp/skip_icons").write_text("1")
-              raise SystemExit(0)
-
-          converted = False
-          im = None
-          try:
-              from PIL import Image
-              im = Image.open(src).convert("RGBA")
-              im.save(dst, format="PNG")
-              print("PIL ile PNG hazirlandi:", im.size, im.mode)
-              converted = True
-          except Exception as e:
-              print("PIL acamadi:", e)
-
-          if not converted:
-              for cmd in (
-                  ["ffmpeg", "-y", "-i", str(src), str(dst)],
-                  ["convert", str(src), str(dst)],
-              ):
-                  try:
-                      subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                      print("Donusturuldu:", cmd[0])
-                      converted = True
-                      break
-                  except Exception:
-                      pass
-
-          if not converted:
-              print("UYARI: Gorsel cozulemedi, ikon adimi atlanacak.")
+              print("UYARI: mavigoz_logo.png gecerli bir PNG degil.")
               pathlib.Path("/tmp/skip_icons").write_text("1")
               raise SystemExit(0)
 
           try:
               from PIL import Image
-              base = Image.open(dst).convert("RGBA")
+              base = Image.open(src).convert("RGBA")
+              base.save(dst, format="PNG")
               canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-              target = 640
-              resized = base.resize((target, target), Image.Resampling.LANCZOS)
-              offset = ((1024 - target) // 2, (1024 - target) // 2)
-              canvas.alpha_composite(resized, offset)
+              resized = base.resize((640, 640), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(resized, (192, 192))
               canvas.save(fg_dst, format="PNG")
-              print("Adaptive foreground hazirlandi:", fg_dst.size)
+              print("Logo ve foreground hazirlandi:", base.size)
           except Exception as e:
-              print("UYARI: Foreground olusturulamadi, orijinal PNG kullanilacak:", e)
-              subprocess.run(["cp", str(dst), str(fg_dst)], check=True)
+              print("UYARI: PIL donusumu basarisiz:", e)
+              pathlib.Path("/tmp/skip_icons").write_text("1")
           PY
 
           cd /tmp/mavigoz_build
@@ -148,8 +118,6 @@ jobs:
             min_sdk_android: 21
           EOF
             dart run flutter_launcher_icons
-            ls -la android/app/src/main/res/mipmap-xxxhdpi/
-            ls -la android/app/src/main/res/mipmap-anydpi-v26/ || true
           fi
 
           python3 - <<'PY'
@@ -166,70 +134,21 @@ jobs:
               "android.permission.USE_FINGERPRINT",
           ]
           missing = [f'    <uses-permission android:name="{p}"/>' for p in perms if p not in t]
-          extra = ""
-          if missing:
-              extra += "\n".join(missing) + "\n"
-          query_intents = [
-              '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>',
-              '        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="http"/></intent>',
-              '        <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="mailto"/></intent>',
-              '        <intent><action android:name="android.speech.RecognitionService"/></intent>',
-              '        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>',
-          ]
-          if "<queries>" not in t:
-              extra += "    <queries>\n" + "\n".join(query_intents) + "\n    </queries>\n"
-          elif "android.speech.RecognitionService" not in t:
-              t = t.replace(
-                  "</queries>",
-                  '        <intent><action android:name="android.speech.RecognitionService"/></intent>\n    </queries>',
-                  1,
-              )
-          if extra:
-              t = t.replace("<application", extra + "    <application", 1)
+          if missing and "<application" in t:
+              t = t.replace("<application", "\n".join(missing) + "\n    <application", 1)
           t = t.replace('android:label="mavigoz"', 'android:label="maviGÖZ"')
           manifest.write_text(t, encoding="utf-8")
-
-          for ma in pathlib.Path("android/app/src/main").rglob("MainActivity.*"):
-              mt = ma.read_text(encoding="utf-8")
-              mt = mt.replace(
-                  "io.flutter.embedding.android.FlutterActivity",
-                  "io.flutter.embedding.android.FlutterFragmentActivity",
-              )
-              mt = mt.replace("FlutterActivity()", "FlutterFragmentActivity()")
-              mt = mt.replace("extends FlutterActivity", "extends FlutterFragmentActivity")
-              ma.write_text(mt, encoding="utf-8")
-
-          for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
-              gp = pathlib.Path(name)
-              if not gp.exists():
-                  continue
-              gt = gp.read_text(encoding="utf-8")
-              if "checkReleaseBuilds" in gt:
-                  continue
-              if name.endswith(".kts"):
-                  blk = "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n"
-              else:
-                  blk = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n"
-              gp.write_text(gt.replace("android {", blk, 1), encoding="utf-8")
           PY
 
           mkdir -p /tmp/mavigoz_build/debug_info
           flutter analyze --no-fatal-infos --no-fatal-warnings lib
-          flutter build apk ls -la android/app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null || true
-          unzip -l /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk | grep -iE "ic_launcher|mipmap" || true --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info || (sleep 15 && flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info)
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "mipmap|ic_launcher" || true
+          flutter build apk --release --obfuscate --split-debug-info=/tmp/mavigoz_build/debug_info
+          ls -la android/app/src/main/res/mipmap-*/ic_launcher* 2>/dev/null || true
+          unzip -l /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk | grep -iE "ic_launcher|mipmap" || true
 
       - name: APK Dosyasini Indirmeye Hazirla
         uses: actions/upload-artifact@v4
         with:
           name: mavigoz-apk
           path: /tmp/mavigoz_build/build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 30
-
-      - name: Hata Ayiklama Sembollerini Sakla (Ozel)
-        uses: actions/upload-artifact@v4
-        with:
-          name: mavigoz-debug-symbols
-          path: /tmp/mavigoz_build/debug_info
-          if-no-files-found: ignore
           retention-days: 30
