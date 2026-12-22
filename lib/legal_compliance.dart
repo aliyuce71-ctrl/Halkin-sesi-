@@ -236,7 +236,7 @@ class _ContentModerationSheetState extends State<ContentModerationSheet> {
           const Text('İçerik Şikâyeti / Telif Kaldırma'),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: _reason,
+            initialValue: _reason,
             items: const [
               DropdownMenuItem(
                 value: '5846 Telif Hakkı İhlali',
