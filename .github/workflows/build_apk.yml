@@ -32,9 +32,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-mavigoz-v9-${{ hashFiles('.github/workflows/build_apk.yml') }}
+          key: gradle-${{ runner.os }}-mavigoz-v10-${{ hashFiles('.github/workflows/build_apk.yml') }}
           restore-keys: |
-            gradle-${{ runner.os }}-mavigoz-v9-
+            gradle-${{ runner.os }}-mavigoz-v10-
 
       - name: Dosyalari Kontrol Et
         run: |
@@ -62,6 +62,7 @@ jobs:
 
           python3 - <<'PY'
           import pathlib, shutil
+          from collections import deque
 
           src = pathlib.Path("assets/icon/mavigoz_logo.png")
           in_app_dst = pathlib.Path("/tmp/mavigoz_build/assets/icon/mavigoz_logo.png")
@@ -73,21 +74,57 @@ jobs:
           if b"git-lfs" in head or head.lstrip().startswith((b"<", b"{")):
               raise SystemExit("HATA: assets/icon/mavigoz_logo.png gecerli bir PNG degil.")
 
+          def remove_outer_white_box(img):
+              img = img.convert("RGBA")
+              px = img.load()
+              w, h = img.size
+              visited = set()
+              q = deque()
+              for x in range(w):
+                  q.append((x, 0))
+                  q.append((x, h - 1))
+              for y in range(h):
+                  q.append((0, y))
+                  q.append((w - 1, y))
+              while q:
+                  x, y = q.popleft()
+                  if (x, y) in visited or not (0 <= x < w and 0 <= y < h):
+                      continue
+                  visited.add((x, y))
+                  r, g, b, a = px[x, y]
+                  if a < 20 or (r > 230 and g > 230 and b > 230):
+                      px[x, y] = (0, 0, 0, 0)
+                      q.append((x + 1, y))
+                      q.append((x - 1, y))
+                      q.append((x, y + 1))
+                      q.append((x, y - 1))
+              bbox = img.getbbox()
+              return img.crop(bbox) if bbox else img
+
+          def fit_on_square(img, canvas_size, inner_size):
+              canvas = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
+              w, h = img.size
+              scale = min(inner_size / w, inner_size / h)
+              nw, nh = max(1, int(w * scale)), max(1, int(h * scale))
+              resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(resized, ((canvas_size - nw) // 2, (canvas_size - nh) // 2))
+              return canvas
+
           try:
               from PIL import Image
               base = Image.open(src).convert("RGBA")
-              # 1) Baslatici ikonu (1024x1024)
-              base.resize((1024, 1024), Image.Resampling.LANCZOS).save(launcher_src, format="PNG")
-              # 2) Adaptive icon foreground (kesilmemesi icin ortalanmis 640x640)
-              canvas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-              resized = base.resize((640, 640), Image.Resampling.LANCZOS)
-              canvas.alpha_composite(resized, (192, 192))
-              canvas.save(fg_dst, format="PNG")
-              # 3) Acilis ekrani (Splash) icin ortalanmis 512x512 logo
-              base.resize((512, 512), Image.Resampling.LANCZOS).save(splash_dst, format="PNG", optimize=True)
-              # 4) Uygulama ici kucuk logo (192x192)
-              base.resize((192, 192), Image.Resampling.LANCZOS).save(in_app_dst, format="PNG", optimize=True)
-              print("Logo, adaptive icon ve acilis ekrani hazirlandi:", base.size)
+              # Dis beyaz kutuyu temizle ve kalkani tam kirp (goz icindeki beyaza dokunmaz)
+              shield = remove_outer_white_box(base)
+
+              # 1) Klasik baslatici ikonu (1024x1024, seffaf arka plan, tam boy kalkan)
+              fit_on_square(shield, 1024, 960).save(launcher_src, format="PNG")
+              # 2) Adaptive icon foreground (kalkan buyuk ve ortali)
+              fit_on_square(shield, 1024, 760).save(fg_dst, format="PNG")
+              # 3) Acilis ekrani (Splash) icin seffaf kalkan (512x512)
+              fit_on_square(shield, 512, 460).save(splash_dst, format="PNG", optimize=True)
+              # 4) Uygulama ici ust bar logosu (192x192, sifir beyaz kutu)
+              fit_on_square(shield, 192, 184).save(in_app_dst, format="PNG", optimize=True)
+              print("Dis beyaz kutu temizlendi, sadece kalkan hazirlandi:", shield.size)
           except Exception as e:
               print("PIL yedek kopya kullaniliyor:", e)
               shutil.copy2(src, in_app_dst)
@@ -110,32 +147,32 @@ jobs:
               pubspec.write_text(pt, encoding="utf-8")
           PY
 
-          # 1. Uygulama ikonunu maviGOZ logosu yap (Flutter ikonunu kaldirir)
+          # 1. Uygulama ikonu: beyaz kutu yerine koyu yesil arka plan + buyuk kalkan
           flutter pub add --dev flutter_launcher_icons
           cat <<'EOF' > flutter_launcher_icons.yaml
           flutter_launcher_icons:
             android: true
             ios: false
             image_path: "/tmp/mavigoz_launcher.png"
-            adaptive_icon_background: "#FFFFFF"
+            adaptive_icon_background: "#064E3B"
             adaptive_icon_foreground: "/tmp/mavigoz_foreground.png"
             min_sdk_android: 21
           EOF
           dart run flutter_launcher_icons
 
-          # 2. Acilis ekranini (Splash Screen - Android 12+ dahil) maviGOZ logosu yap
+          # 2. Acilis ekrani (Splash): uygulamanin koyu yesil rengi + seffaf kalkan
           flutter pub add --dev flutter_native_splash
           cat <<'EOF' > flutter_native_splash.yaml
           flutter_native_splash:
-            color: "#FFFFFF"
+            color: "#064E3B"
             image: "/tmp/mavigoz_splash.png"
             android: true
             ios: false
             web: false
             android_12:
-              color: "#FFFFFF"
+              color: "#064E3B"
               image: "/tmp/mavigoz_splash.png"
-              icon_background_color: "#FFFFFF"
+              icon_background_color: "#064E3B"
           EOF
           dart run flutter_native_splash:create --path=flutter_native_splash.yaml
 
