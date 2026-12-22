@@ -188,7 +188,8 @@ class _FeedTab extends StatelessWidget {
                       onPressed: () => showModalBottomSheet(
                         context: context,
                         isScrollControlled: true,
-                        builder: (_) => const ContentModerationSheet(targetId: 'akis-1'),
+                        builder: (_) =>
+                            const ContentModerationSheet(targetId: 'akis-1'),
                       ),
                     ),
                   ],
