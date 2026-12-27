@@ -787,26 +787,14 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('maviGÖZ İletim E-posta Adresi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Kayıtlı kullanıcıların taslağı önce sizin kontrolünüze gönderebileceği maviGÖZ adresini girin. '
-              'APK içine şifre konmaz; gelen iletileri kontrol edip ilgili kuruma siz iletirsiniz.',
-              style: TextStyle(fontSize: 11.5, height: 1.35),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'maviGÖZ E-posta',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-          ],
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'maviGÖZ E-posta',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
         ),
         actions: [
           TextButton(
@@ -817,17 +805,13 @@ class _MainScreenState extends State<MainScreen> {
             onPressed: () async {
               final raw = ctrl.text.trim().toLowerCase();
               if (raw.isNotEmpty && !isValidEmail(raw)) {
-                _snack('Geçerli bir e-posta adresi girin veya boş bırakın.');
+                _snack('Geçerli bir e-posta adresi girin.');
                 return;
               }
               setState(() => _maviGozEmail = raw);
               await _saveMaviGozEmail();
               if (ctx.mounted) Navigator.pop(ctx);
-              _snack(
-                raw.isEmpty
-                    ? 'maviGÖZ iletim adresi kaldırıldı.'
-                    : 'maviGÖZ iletim adresi kaydedildi: $raw',
-              );
+              _snack('Kaydedildi.');
             },
             child: const Text('Kaydet'),
           ),
@@ -835,6 +819,7 @@ class _MainScreenState extends State<MainScreen> {
       ),
     );
   }
+  
 
   Future<void> _detectGpsAndDistrict() async {
     try {
