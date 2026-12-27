@@ -621,3 +621,177 @@ class _MainScreenState extends State<MainScreen> {
       final loadedIssues = <IssueItem>[];
       if (rawIssues != null && rawIssues.isNotEmpty) {
         final decoded = jsonDecode(rawIssues);
+        if (decoded is List) {
+          for (final x in decoded) {
+            if (x is! Map) continue;
+            final item = _issueFromLocalMap(x);
+            if (item != null) loadedIssues.add(item);
+          }
+        }
+      }
+
+      int? loadedPoints;
+      final loadedConfirmed = <String>[];
+      final loadedThanked = <String>[];
+      final loadedHidden = <String>[];
+      final loadedBlocked = <String>[];
+      if (rawUserState != null && rawUserState.isNotEmpty) {
+        final decoded = jsonDecode(rawUserState);
+        if (decoded is Map) {
+          if (decoded['points'] is num) loadedPoints = (decoded['points'] as num).toInt();
+          if (decoded['confirmed'] is List) {
+            for (final v in (decoded['confirmed'] as List)) {
+              if (v != null) loadedConfirmed.add(v.toString());
+            }
+          }
+          if (decoded['thanked'] is List) {
+            for (final v in (decoded['thanked'] as List)) {
+              if (v != null) loadedThanked.add(v.toString());
+            }
+          }
+          if (decoded['hidden'] is List) {
+            for (final v in (decoded['hidden'] as List)) {
+              if (v != null) loadedHidden.add(v.toString());
+            }
+          }
+          if (decoded['blocked'] is List) {
+            for (final v in (decoded['blocked'] as List)) {
+              if (v != null) loadedBlocked.add(v.toString());
+            }
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _instContacts = loadedContacts;
+        _directoryUrl = dirUrl;
+        _siteUrl = siteUrl;
+        _maviGozEmail = maviGozEmail;
+        if (loadedCustom.isNotEmpty) {
+          _customInsts.clear();
+          _customInsts.addAll(loadedCustom);
+        }
+        if (loadedCampaigns.isNotEmpty) {
+          _campaigns.clear();
+          _campaigns.addAll(loadedCampaigns);
+        }
+        if (loadedGuide.isNotEmpty) {
+          _guidePlaces.clear();
+          _guidePlaces.addAll(loadedGuide);
+        }
+        if (loadedIssues.isNotEmpty) {
+          _issues.clear();
+          _issues.addAll(loadedIssues);
+        }
+        if (loadedPoints != null) _myPoints = loadedPoints;
+        if (loadedConfirmed.isNotEmpty) {
+          _confirmed.clear();
+          _confirmed.addAll(loadedConfirmed);
+        }
+        if (loadedThanked.isNotEmpty) {
+          _thanked.clear();
+          _thanked.addAll(loadedThanked);
+        }
+        if (loadedHidden.isNotEmpty) {
+          _hidden.clear();
+          _hidden.addAll(loadedHidden);
+        }
+        if (loadedBlocked.isNotEmpty) {
+          _blocked.clear();
+          _blocked.addAll(loadedBlocked);
+        }
+        if (rawAcc != null && rawAcc.isNotEmpty) {
+          final a = jsonDecode(rawAcc);
+          if (a is Map) {
+            _accountMode = a['mode'] == 'registered' ? AccountMode.registered : AccountMode.guest;
+            _regName = a['name']?.toString() ?? '';
+            _regPhone = a['phone']?.toString() ?? '';
+            _regNick = a['nick']?.toString() ?? '';
+            _regEmail = a['email']?.toString() ?? '';
+            _regAvatarPath = a['avatar']?.toString();
+            _regNameCtrl.text = _regName;
+            _regPhoneCtrl.text = _regPhone;
+            _regNickCtrl.text = _regNick;
+            _regEmailCtrl.text = _regEmail;
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_accountMode == AccountMode.guest &&
+          _regName.isEmpty &&
+          _regPhone.isEmpty &&
+          _regNick.isEmpty &&
+          _regEmail.isEmpty &&
+          _regAvatarPath == null) {
+        await prefs.remove(_kAccountKey);
+        return;
+      }
+      await prefs.setString(_kAccountKey, jsonEncode({
+        'mode': _accountMode.name,
+        'name': _regName,
+        'phone': _regPhone,
+        'nick': _regNick,
+        'email': _regEmail,
+        'avatar': _regAvatarPath,
+      }));
+    } catch (_) {}
+  }
+
+  Future<void> _saveCampaigns() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kCampaignsKey, jsonEncode(_campaigns.map((c) => c.toJson()).toList()));
+    } catch (_) {}
+  }
+
+  Future<void> _saveGuidePlaces() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kGuideKey, jsonEncode(_guidePlaces.map((g) => g.toJson()).toList()));
+    } catch (_) {}
+  }
+
+  Future<void> _saveInstContacts() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kContactsKey, jsonEncode(_instContacts));
+      await prefs.setString(_kDirUrlKey, _directoryUrl);
+      await prefs.setString(
+        _kCustomInstsKey,
+        jsonEncode(_customInsts.map((x) => {'name': x.name, 'area': x.area, 'rate': x.rate, 'avg': x.avg}).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _saveMaviGozEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final clean = _maviGozEmail.trim().toLowerCase();
+      if (clean.isEmpty) {
+        await prefs.remove(_kMaviGozMailKey);
+      } else {
+        await prefs.setString(_kMaviGozMailKey, clean);
+      }
+    } catch (_) {}
+  }
+
+  void _openMaviGozEmailDialog() {
+    if (!_admin) return;
+    final ctrl = TextEditingController(text: _maviGozEmail);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('maviGÖZ İletim E-posta Adresi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Kayıtlı kullanıcıların taslağı önce sizin kontrolünüze gönderebileceği maviGÖZ adresini girin. '
+              '
