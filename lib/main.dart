@@ -2194,7 +2194,7 @@ class _MainScreenState extends State<MainScreen> {
     final canIncludeOwn = _hasOwnRegisteredContact;
     var includeSender = false;
 
-    final result = await showDialog>(
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx2, setD) => AlertDialog(
