@@ -780,7 +780,7 @@ class _MainScreenState extends State<MainScreen> {
     } catch (_) {}
   }
 
-  void _openMaviGozEmailDialog() {
+ void _openMaviGozEmailDialog() {
     if (!_admin) return;
     final ctrl = TextEditingController(text: _maviGozEmail);
     showDialog(
@@ -793,8 +793,7 @@ class _MainScreenState extends State<MainScreen> {
           children: [
             const Text(
               'Kayıtlı kullanıcıların taslağı önce sizin kontrolünüze gönderebileceği maviGÖZ adresini girin. '
-              'APK içine şifre konmaz; gelen iletileri kontrol edip ilgili kuruma siz iletirsiniz.\n\n'
-              'Tüm kullanıcı telefonlarına otomatik dağılması için kurum_mailleri.json içine "_mavigoz_email" alanını da ekleyebilirsiniz.',
+              'APK içine şifre konmaz; gelen iletileri kontrol edip ilgili kuruma siz iletirsiniz.',
               style: TextStyle(fontSize: 11.5, height: 1.35),
             ),
             const SizedBox(height: 8),
@@ -802,7 +801,7 @@ class _MainScreenState extends State<MainScreen> {
               controller: ctrl,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
-                labelText: 'maviGÖZ E-posta (boş bırakırsanız kapanır)',
+                labelText: 'maviGÖZ E-posta',
                 border: OutlineInputBorder(),
                 isDense: true,
               ),
@@ -810,7 +809,10 @@ class _MainScreenState extends State<MainScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç'),
+          ),
           FilledButton(
             onPressed: () async {
               final raw = ctrl.text.trim().toLowerCase();
@@ -821,9 +823,11 @@ class _MainScreenState extends State<MainScreen> {
               setState(() => _maviGozEmail = raw);
               await _saveMaviGozEmail();
               if (ctx.mounted) Navigator.pop(ctx);
-              _snack(raw.isEmpty
-                  ? 'maviGÖZ iletim adresi kaldırıldı; sadece doğrudan taslak açık kalır.'
-                  : 'maviGÖZ iletim adresi kaydedildi: $raw');
+              _snack(
+                raw.isEmpty
+                    ? 'maviGÖZ iletim adresi kaldırıldı.'
+                    : 'maviGÖZ iletim adresi kaydedildi: $raw',
+              );
             },
             child: const Text('Kaydet'),
           ),
