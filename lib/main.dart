@@ -2852,7 +2852,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               ),
               const SizedBox(height: 7),
-              Row(
+             Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
@@ -2861,14 +2861,14 @@ class _MainScreenState extends State<MainScreen> {
                         foregroundColor: kDeepForest,
                         side: const BorderSide(color: kDeepForest, width: 1.5),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                       ),
                       onPressed: () => _openCreate(kind: 'request'),
-                      icon: const Icon(Icons.lightbulb_outline, size: 19),
-                      label: const Text('İstek', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      icon: const Icon(Icons.lightbulb_outline, size: 17),
+                      label: const Text('İstek', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
@@ -2876,21 +2876,34 @@ class _MainScreenState extends State<MainScreen> {
                         foregroundColor: kDeepForest,
                         side: const BorderSide(color: kDeepForest, width: 1.5),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                       ),
                       onPressed: () => _openDiscover(),
-                      icon: const Icon(Icons.explore_outlined, size: 19),
-                      label: const Text('Keşfet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      icon: const Icon(Icons.explore_outlined, size: 17),
+                      label: const Text('Keşfet', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: kDeepForest,
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: kDeepForest, width: 1.5),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const EntertainmentPage()),
+                        );
+                      },
+                      icon: const Icon(Icons.sports_esports_outlined, size: 17),
+                      label: const Text('Eğlence', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   IconData _catIcon(String cat) {
     if (cat == 'Aydınlatma' || cat == 'Aydınlatma Talebi') return Icons.lightbulb_outline;
