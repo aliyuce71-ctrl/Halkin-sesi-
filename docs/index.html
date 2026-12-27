@@ -1,358 +1,880 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>maviGÖZ halkın sesi • Sivil Denetim Portalı</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-:root{--g:#064E3B;--bg:#ECFDF5;--mint:#D1FAE5;--red:#DC2626;--ora:#EA580C;--grn:#16A34A;--gry:#475569;--pur:#6B21A8;--req:#0369A1;--cmp:#0284C7}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#0f172a}
-header{background:var(--g);color:#fff;padding:10px 14px;position:sticky;top:0;z-index:999;box-shadow:0 2px 6px rgba(0,0,0,.2)}
-.hrow{max-width:960px;margin:auto;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.brandwrap{display:flex;align-items:baseline;gap:6px}.brand{font-weight:800;font-size:19px}.subbrand{font-size:12px;color:#D1FAE5}
-.locline{font-size:11.5px;color:#D1FAE5;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.hright{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ptspill{background:#042F2E;color:#A7F3D0;border-radius:12px;padding:3px 9px;font-size:11px;font-weight:700}
-.hbtn{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:8px;padding:4px 8px;font-size:11px;cursor:pointer}
-.banner{background:var(--mint);color:var(--g);font-weight:700;font-size:12px;text-align:center;padding:7px 10px}
-.wrap{max-width:960px;margin:6px auto 0;padding:0 10px}
-nav{max-width:960px;margin:8px auto 0;padding:0 10px;display:flex;gap:6px;overflow-x:auto}
-nav button{border:1px solid var(--g);background:#fff;color:var(--g);padding:7px 12px;border-radius:18px;font-weight:700;cursor:pointer;white-space:nowrap;font-size:12.5px}
-nav button.act{background:var(--g);color:#fff}
-main{max-width:960px;margin:8px auto 32px;padding:0 10px}.hide{display:none!important}
-select,input[type=text],input[type=tel],input[type=email],input[type=password],input[type=date],input[type=number],textarea{padding:7px 9px;border:1px solid #94a3b8;border-radius:8px;font:inherit;background:#fff;max-width:100%}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chip{border:1px solid #a7f3d0;background:#fff;color:var(--g);border-radius:16px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none}
-.chip.act{background:var(--g);color:#fff;border-color:var(--g)}
-.card{background:#fff;border:1px solid #a7f3d0;border-radius:12px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.card.hl{outline:3px solid #F59E0B}.bar{color:#fff;font-size:12px;font-weight:700;padding:6px 10px;display:flex;justify-content:space-between;gap:8px}
-.body{padding:12px}.meta{font-size:12px;color:#475569;margin-top:5px}
-.cardrow{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.cardleft{flex:1;min-width:0}
-.thumb{width:88px;height:88px;flex:0 0 88px;border-radius:10px;border:1px solid #a7f3d0;overflow:hidden;background:#F0FDF4;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:var(--g);font-weight:700;padding:4px;cursor:pointer}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.seal{background:#F0FDF4;border:1px solid #A7F3D0;border-radius:6px;padding:5px 8px;font-size:11px;color:var(--g);font-weight:600;margin-top:8px;display:flex;justify-content:space-between;gap:6px;cursor:pointer}
-.pill{display:inline-block;background:var(--mint);color:var(--g);border-radius:12px;padding:2px 8px;font-size:11px;font-weight:700}
-.pill.ev{background:#DCFCE7;border:1px solid #86EFAC;color:#14532D}.pill.sp{background:#E0F2FE;color:var(--cmp)}.pill.exp{background:#FEE2E2;color:#B91C1C}
-.btn{background:var(--g);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13px}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.alt{background:#fff;color:var(--g);border:1px solid var(--g)}
-.cta{background:var(--g);color:#fff;border:0;border-radius:22px;padding:12px;width:100%;font-weight:800;font-size:17px;cursor:pointer;margin-top:8px}.cta small{display:block;font-size:12px;font-weight:500;color:#E6F9F0;margin-top:2px}
-.ctarow{display:flex;gap:8px;margin-top:7px}.pillbtn{flex:1;background:#F0FDF4;border:1.5px solid var(--g);color:var(--g);border-radius:24px;padding:9px;font-weight:700;cursor:pointer;font-size:13px}
-#map,#cmpMap{height:420px;border-radius:12px;border:2px solid var(--g)}
-.legend{display:flex;gap:11px;flex-wrap:wrap;justify-content:center;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--g)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
-.field{display:flex;flex-direction:column;gap:4px;margin-bottom:9px}.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 .field{flex:1;min-width:140px}
-label{font-size:12px;font-weight:700;color:var(--g)}
-pre{background:#0f172a;color:#a7f3d0;padding:10px;border-radius:8px;overflow-x:auto;font-size:11px;white-space:pre-wrap;word-break:break-word}
-.notice,.admstrip{background:#FEF3C7;border:1px solid #F59E0B;color:#78350F;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-bottom:8px}
-.info{background:#E0F2FE;border:1px solid #7DD3FC;color:var(--req);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-bottom:8px}
-.encourage{background:#ECFDF5;border:1px solid #34D399;color:var(--g);border-radius:8px;padding:10px;font-size:12px;margin-bottom:10px}
-.rules{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:10px 12px;font-size:12px;margin:10px 0}.rules ul{margin:6px 0 0;padding-left:18px;line-height:1.45}
-.checkrow{display:flex;gap:8px;align-items:flex-start;background:#F0FDF4;border:1.5px solid var(--g);border-radius:8px;padding:10px;margin:10px 0;font-size:12px;font-weight:600;color:var(--g);cursor:pointer}
-.warn{color:#B45309;font-weight:700;font-size:11px;margin-top:4px}.ok{color:#15803D;font-weight:700;font-size:11px;margin-top:4px}.err{color:#B91C1C;font-weight:700;font-size:11px;margin-top:4px}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:2000;display:flex;align-items:center;justify-content:center;padding:14px}
-.modal img{max-width:95vw;max-height:82vh;border-radius:10px}.modalbox{background:#fff;border-radius:12px;padding:16px;max-width:480px;width:100%;max-height:85vh;overflow-y:auto}
-.mclose{position:fixed;top:14px;right:16px;background:#fff;border:0;border-radius:20px;padding:6px 12px;font-weight:700;cursor:pointer}
-.avprev{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--g)}.foot{font-size:11px;color:#475569;text-align:center;margin-top:16px}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>maviGÖZ — Bağımsız ve Tarafsız Sivil Vatandaş Bildirim Platformu</title>
+  <meta name="description" content="maviGÖZ; çevre, altyapı ve yerel sorun/istek bildirimlerini otomatik yüz bulanıklaştırma, yönetici onayı ve AI ajanıyla ilgili kurumlara ileten bağımsız sivil vatandaş platformudur." />
+  <link rel="icon" type="image/png" href="assets/icon/mavigoz_logo.png" />
+  <style>
+    :root {
+      --forest: #064e3b;
+      --forest-dark: #04372a;
+      --blue: #0284c7;
+      --blue-dark: #0369a1;
+      --mint-bg: #ecfdf5;
+      --mint-soft: #d1fae5;
+      --amber: #b45309;
+      --text: #0f172a;
+      --muted: #475569;
+      --white: #ffffff;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(6, 78, 59, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--mint-bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* HEADER */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--mint-soft);
+    }
+    .nav-wrap {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.35rem;
+      color: var(--forest);
+      letter-spacing: -0.02em;
+    }
+    .brand img { width: 40px; height: 40px; object-fit: contain; }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+    nav a:hover { color: var(--forest); }
+    .nav-fun-btn {
+      background: var(--mint-soft);
+      color: var(--forest);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+    .nav-fun-btn:hover { background: #a7f3d0; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      transition: transform 0.15s ease, background-color 0.2s ease;
+      cursor: pointer;
+      border: none;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--forest); color: var(--white); }
+    .btn-primary:hover { background: var(--forest-dark); }
+    .btn-secondary { background: var(--white); color: var(--forest); border: 1.5px solid var(--forest); }
+    .btn-secondary:hover { background: var(--mint-soft); }
+
+    /* HERO */
+    .hero {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 60px 24px 48px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      align-items: center;
+      gap: 48px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--white);
+      color: var(--blue-dark);
+      border: 1px solid #bae6fd;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .hero h1 {
+      font-size: clamp(2.1rem, 4vw, 3.1rem);
+      line-height: 1.15;
+      color: var(--forest);
+      margin-bottom: 18px;
+      letter-spacing: -0.025em;
+    }
+    .hero p { font-size: 1.08rem; color: var(--muted); margin-bottom: 24px; max-width: 580px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .hero-trust { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.88rem; font-weight: 600; color: var(--forest); }
+    .hero-card {
+      background: var(--white);
+      border-radius: 24px;
+      padding: 36px 28px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--mint-soft);
+      text-align: center;
+    }
+    .hero-card img { width: 140px; height: 140px; object-fit: contain; margin-bottom: 14px; }
+    .hero-card h2 { color: var(--forest); font-size: 1.45rem; margin-bottom: 6px; }
+    .hero-card p { font-size: 0.95rem; color: var(--muted); }
+
+    /* SECTIONS */
+    section { max-width: 1140px; margin: 0 auto; padding: 52px 24px; }
+    .section-head { text-align: center; max-width: 680px; margin: 0 auto 32px; }
+    .section-head h2 { font-size: clamp(1.6rem, 2.8vw, 2.2rem); color: var(--forest); margin-bottom: 8px; }
+    .section-head p { color: var(--muted); font-size: 1rem; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--mint-soft);
+    }
+    .step-num {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--forest); color: var(--white);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; margin-bottom: 12px;
+    }
+    .card h3 { color: var(--forest); font-size: 1.06rem; margin-bottom: 6px; }
+    .card p { color: var(--muted); font-size: 0.9rem; }
+
+    /* FUN / GAMES SECTION */
+    .fun-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--white);
+      border: 1.5px solid var(--mint-soft);
+      border-radius: 16px;
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: var(--forest);
+      font-size: 0.95rem;
+    }
+    .stat-pill span {
+      background: var(--mint-soft);
+      padding: 4px 12px;
+      border-radius: 999px;
+      color: var(--forest-dark);
+    }
+
+    .game-card {
+      background: var(--white);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      border: 1.5px solid var(--mint-soft);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+    .game-card:hover { transform: translateY(-3px); border-color: var(--blue); }
+    .game-top { display: flex; align-items: center; justify-content: space-between; }
+    .game-emoji { font-size: 2rem; }
+    .game-badge {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: var(--blue-dark);
+    }
+    .game-card h3 { color: var(--forest); font-size: 1.08rem; margin-bottom: 4px; }
+    .game-card p { color: var(--muted); font-size: 0.88rem; }
+    .game-play-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--forest);
+      color: var(--white);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .game-play-btn:hover { background: var(--forest-dark); }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--white);
+      border-radius: 20px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--mint-soft);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .modal-head h3 { color: var(--forest); font-size: 1.25rem; }
+    .modal-close {
+      background: var(--mint-bg);
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      color: var(--forest);
+      font-weight: bold;
+    }
+    .option-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 11px 14px;
+      margin-top: 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--mint-soft);
+      background: var(--mint-bg);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .option-btn:hover { border-color: var(--blue); background: #e0f2fe; }
+    .grid-builder {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .tile {
+      height: 62px;
+      border-radius: 10px;
+      border: 1.5px dashed #a7f3d0;
+      background: #f0fdf4;
+      font-size: 1.6rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border: 1px solid var(--mint-soft);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .league-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--mint-bg);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    /* FOOTER */
+    footer { background: var(--white); border-top: 1px solid var(--mint-soft); margin-top: 32px; }
+    .footer-wrap {
+      max-width: 1140px; margin: 0 auto; padding: 32px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+    }
+    .footer-brand { display: flex; align-items: center; gap: 12px; }
+    .footer-brand img { width: 34px; height: 34px; object-fit: contain; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.9rem; font-weight: 600; color: var(--forest); }
+    .footer-note {
+      width: 100%; border-top: 1px solid var(--mint-soft); padding-top: 14px;
+      font-size: 0.85rem; color: var(--muted); text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: 1fr; text-align: center; padding-top: 40px; }
+      .hero p { margin-left: auto; margin-right: auto; }
+      .hero-actions, .hero-trust { justify-content: center; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      nav { display: none; }
+      .grid-4, .grid-3 { grid-template-columns: 1fr; }
+      .nav-wrap { padding: 12px 16px; }
+    }
+  </style>
 </head>
 <body>
-<header><div class="hrow">
-  <div>
-    <div class="brandwrap"><span class="brand">maviGÖZ</span><span class="subbrand">halkın sesi</span><span id="admTag" class="hide" style="background:#F59E0B;color:#000;border-radius:4px;padding:1px 5px;font-size:9px;font-weight:800">Y</span></div>
-    <div class="locline"><span id="locText">İstanbul / Arnavutköy (GPS bekleniyor)</span><select id="distSel" class="hide" aria-label="İlçe Seç (Yönetici)"></select></div>
-  </div>
-  <div class="hright">
-    <span class="ptspill" id="ptsPill">0 puan</span>
-    <button class="hbtn" id="gpsRetryBtn">GPS</button>
-    <button class="hbtn" id="shieldBtn">Kurallar</button>
-    <button class="hbtn" id="admBtn">Yönetici</button>
-  </div>
-</div></header>
-<div class="banner">Bağımsızlık, şeffaflık ve doğruluk temel ilkemizdir</div>
-<div id="admStripWrap" class="wrap hide"><div class="admstrip" id="admStripText">Yönetici Modu aktif.</div></div>
-<div id="admBox" class="wrap hide"><div class="card" style="background:#FFFBEB;border-color:#F59E0B"><div class="body" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-  <input type="password" id="admPin" placeholder="Yönetici Şifresi" autocomplete="off">
-  <button class="btn" id="admLogin">Giriş</button>
-  <button class="btn alt hide" id="admLogout">Yönetici Çıkış</button>
-  <span class="meta" style="margin:0">Web yönetici girişi test amaçlıdır; Android uygulamasında parmak izi kullanılır.</span>
-</div></div></div>
-<nav>
-  <button data-t="feed" class="act">Akış</button><button data-t="map">Harita</button><button data-t="discover">Keşfet</button>
-  <button data-t="inst">Kurumlar</button><button data-t="send">Bildir</button><button data-t="req">İstek</button><button data-t="kvkk">Gizlilik</button>
-</nav>
-<main>
-  <section id="tab-feed">
-    <div id="kodBanner" class="info hide"></div>
-    <div class="chips" id="filterBar"></div>
-    <div id="feedList"></div>
-    <button class="cta" onclick="openTab('send')">SORUN BİLDİR<small>Görüp geçme, bana ne deme, bildir!</small></button>
-    <div class="ctarow"><button class="pillbtn" onclick="openTab('discover')">Keşfet</button><button class="pillbtn" onclick="openTab('req')">İstek</button></div>
-  </section>
-  <section id="tab-map" class="hide">
-    <div class="info">Bu harita yalnızca sorun ve kamusal istekleri gösterir. Kampanyalar için <strong>Keşfet</strong> sekmesini açın.</div>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--red)"></i>Cevapsız</span><span><i class="dot" style="background:var(--ora)"></i>İşlemde</span>
-      <span><i class="dot" style="background:var(--grn)"></i>Çözümlendi</span><span><i class="dot" style="background:var(--gry)"></i>Onay Bekleyen</span>
-      <span><i class="dot" style="background:var(--req)"></i>İstek</span><span id="admLeg" class="hide"><i class="dot" style="background:var(--pur)"></i>Yönetici Kontrolü</span>
-    </div>
-    <div id="map"></div><div class="meta" id="mapCount" style="text-align:center;font-weight:600;color:var(--g)"></div>
-  </section>
-  <section id="tab-discover" class="hide">
-    <div class="info">Yerel işletme fırsat kampanyaları (<code>kampanyalar.json</code>). Süresi dolan hiçbir kampanya yayınlanmaz ve haritada gösterilmez.</div>
-    <div id="cmpMap"></div>
-    <div id="cmpAdminForm" class="card hide" style="margin-top:10px;border-color:#0284C7"><div class="body">
-      <strong>Yönetici • Yeni Kampanya JSON Taslağı</strong>
-      <div class="meta" style="margin-bottom:8px">Süresi geçmiş veya eksik tarihli kayıt üretilmez. Oluşan bloğu <code>docs/kampanyalar.json</code> listesine ekleyin.</div>
-      <div class="row2"><div class="field"><label>İşletme Adı *</label><input type="text" id="cBiz"></div><div class="field"><label>Fırsat Başlığı *</label><input type="text" id="cTitle"></div></div>
-      <div class="field"><label>Açıklama</label><textarea id="cDesc" rows="2"></textarea></div>
-      <div class="row2"><div class="field"><label>İlçe</label><select id="cDist"></select></div><div class="field"><label>Bitiş Tarihi *</label><input type="date" id="cExp"></div></div>
-      <div class="row2"><div class="field"><label>Enlem</label><input type="number" step="0.00001" id="cLat" placeholder="41.1856"></div><div class="field"><label>Boylam</label><input type="number" step="0.00001" id="cLng" placeholder="28.7412"></div></div>
-      <div class="field"><label>Adres</label><input type="text" id="cAddr"></div>
-      <button class="btn" id="cGenBtn">Kampanya JSON Oluştur</button>
-      <div id="cOut" class="hide" style="margin-top:8px"><pre id="cJson"></pre><button class="btn alt" id="cCopy">JSON Kopyala</button></div>
-    </div></div>
-    <div id="cmpList" style="margin-top:10px"></div>
-  </section>
-  <section id="tab-inst" class="hide">
-    <div class="card"><div class="body"><strong id="instHeader">Yetkili Kurumlar</strong><div class="meta">Liste <code>kurum_mailleri.json</code> dosyasından yüklenir ve Android uygulamasıyla ortaktır.</div></div></div>
-    <div id="instList"></div>
-  </section>
-  <section id="tab-send" class="hide"></section>
-  <section id="tab-req" class="hide"></section>
-  <section id="tab-kvkk" class="hide">
-    <div class="card"><div class="body">
-      <strong>Resmi Kurum Bilgilendirmesi ve KVKK Gizlilik Politikası</strong>
-      <p class="meta">maviGÖZ halkın sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez. Bağımsız vatandaş denetim platformudur.</p>
-      <p class="meta">Kayıtlı kullanıcıların ad soyad, telefon ve e-posta bilgileri herkese açık JSON taslağına eklenmez; kamuda yalnızca nick görünür. Açık metinlerde T.C., telefon, plaka ve özel isimler otomatik gizlenir. Tüm gönderimler yönetici kontrolünden sonra yayınlanır.</p>
-    </div></div>
-    <div id="hesap-sil" class="card"><div class="body">
-      <strong>Hesap ve Veri Silme</strong>
-      <p class="meta">Uygulamadaki profil verilerinizi <em>Hesap → Hesabımı Kalıcı Olarak Sil</em> bölümünden temizleyebilirsiniz. Bu tarayıcıdaki puan, onay ve nick kayıtlarını aşağıdan sıfırlayabilirsiniz.</p>
-      <button class="btn alt" id="clearLocalBtn">Tarayıcı Verilerini Sıfırla</button>
-      <div class="meta" style="margin-top:10px">Ortak Veri Dosyaları: <a href="./bildirimler.json">bildirimler.json</a> • <a href="./kurum_mailleri.json">kurum_mailleri.json</a> • <a href="./kampanyalar.json">kampanyalar.json</a></div>
-    </div></div>
-  </section>
-  <div class="foot">maviGÖZ halkın sesi • Bağımsız Sivil Denetim Portalı</div>
-</main>
-<div id="imgModal" class="modal hide"><button class="mclose" onclick="closeModal()">Kapat</button><img id="modalImg" src="" alt="Bildirim resmi önizleme"></div>
-<div id="auditModal" class="modal hide"><div class="modalbox" id="auditBody"></div></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-const ADMIN_PIN='ARİS34',STORE_KEY='mavigoz_web_v2';
-const DISTS=['Tüm İstanbul','Adalar','Arnavutköy','Ataşehir','Avcılar','Bağcılar','Bahçelievler','Bakırköy','Başakşehir','Bayrampaşa','Beşiktaş','Beykoz','Beylikdüzü','Beyoğlu','Büyükçekmece','Çatalca','Çekmeköy','Esenler','Esenyurt','Eyüpsultan','Fatih','Gaziosmanpaşa','Güngören','Kadıköy','Kağıthane','Kartal','Küçükçekmece','Maltepe','Pendik','Sancaktepe','Sarıyer','Silivri','Sultanbeyli','Sultangazi','Şile','Şişli','Tuzla','Ümraniye','Üsküdar','Zeytinburnu'];
-const CENTERS={Adalar:[40.8758,29.1246],Arnavutköy:[41.1856,28.7412],Ataşehir:[40.9923,29.1244],Avcılar:[40.9799,28.7213],Bağcılar:[41.0390,28.8567],Bahçelievler:[41.0018,28.8601],Bakırköy:[40.9819,28.8772],Başakşehir:[41.0932,28.8020],Bayrampaşa:[41.0468,28.9029],Beşiktaş:[41.0430,29.0094],Beykoz:[41.1328,29.0921],Beylikdüzü:[41.0010,28.6419],Beyoğlu:[41.0369,28.9775],Büyükçekmece:[41.0201,28.5854],Çatalca:[41.1436,28.4611],Çekmeköy:[41.0342,29.1763],Esenler:[41.0435,28.8757],Esenyurt:[41.0343,28.6801],Eyüpsultan:[41.0478,28.9336],Fatih:[41.0186,28.9497],Gaziosmanpaşa:[41.0579,28.9154],Güngören:[41.0187,28.8732],Kadıköy:[40.9909,29.0293],Kağıthane:[41.0812,28.9722],Kartal:[40.8886,29.1856],Küçükçekmece:[41.0005,28.7798],Maltepe:[40.9357,29.1551],Pendik:[40.8794,29.2333],Sancaktepe:[41.0029,29.2314],Sarıyer:[41.1669,29.0571],Silivri:[41.0736,28.2464],Sultanbeyli:[40.9607,29.2611],Sultangazi:[41.1066,28.8673],Şile:[41.1753,29.6133],Şişli:[41.0602,28.9877],Tuzla:[40.8169,29.3007],Ümraniye:[41.0165,29.1248],Üsküdar:[41.0255,29.0153],Zeytinburnu:[40.9944,28.9044]};
-const ANAT=new Set(['Adalar','Ataşehir','Beykoz','Çekmeköy','Kadıköy','Kartal','Maltepe','Pendik','Sancaktepe','Sultanbeyli','Şile','Tuzla','Ümraniye','Üsküdar']);
-const SAFE=new Set(['İstanbul','Belediyesi','Büyükşehir','Müdürlüğü','Mahallesi','Caddesi','Sokağı','Bulvarı','Meydanı','Parkı','Okulu','Hastanesi','Türk','Telekom','Zabıta','Bölge','Çevre','Şehircilik','İl']);
-let issues=[],campaigns=[],contacts={},dist='Arnavutköy',gpsDist='Arnavutköy',flt='Tümü',isAdmin=false,points=0,savedNick='',approvedSet=new Set(),focusInst='',focusCode='',dataWarnings=[],mapObj=null,layerGrp=null,cmpMap=null,cmpGrp=null;
 
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeUrl=u=>{const t=String(u||'').trim();return /^(https?:\/\/|\.\/)/i.test(t)?t:'';};
-const elec=d=>d==='Tüm İstanbul'?'BEDAŞ / AYEDAŞ':(ANAT.has(d)?'AYEDAŞ':'BEDAŞ');
-function isValidEmail(email){const e=String(email||'').trim().toLowerCase();if(e.length>80||e.startsWith('.')||e.includes('..')||!/^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,12}$/.test(e))return false;const bx=['.png','.jpg','.jpeg','.gif','.webp','.svg','.css','.js','.ico','.pdf','.woff'],bp=['example.','sentry.','wixpress.','yourdomain','domain.com','email.com','schema.org','w3.org','noreply@','no-reply@','donotreply@'];return !bx.some(x=>e.endsWith(x))&&!bp.some(x=>e.includes(x));}
-function parseCoord(v){if(typeof v==='number'&&Number.isFinite(v))return v;if(typeof v==='string'){const n=Number(v.trim().replace(',','.'));return Number.isFinite(n)?n:null;}return null;}
-function parseExp(raw){if(!raw)return null;const t=String(raw).trim();if(/^\d{4}-\d{2}-\d{2}$/.test(t)){const p=t.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2],23,59,59);return (d.getFullYear()===p[0]&&d.getMonth()===p[1]-1&&d.getDate()===p[2])?d:null;}const d=new Date(t);return Number.isNaN(d.getTime())?null:d;}
-const isLiveCmp=c=>{if(!c||c.adminApproved===false)return false;const e=parseExp(c.expiresAt);return Boolean(e&&e.getTime()>=Date.now());};
-function seal(raw){let h=0x811c9dc5;for(const b of new TextEncoder().encode('MG_TRUST::'+raw))h=Math.imul(h^b,0x01000193)>>>0;return 'MG-SEAL-'+h.toString(16).toUpperCase().padStart(8,'0');}
-function san(s){const o=String(s||'').replace(/\b[1-9]\d{10}\b/g,'[T.C. GİZLENDİ]').replace(/\b(?:\+90|0)?\s*5\d{2}[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}\b/g,'[TELEFON GİZLENDİ]').replace(/\b(0[1-9]|[1-7][0-9]|8[01])\s*[A-Za-zÇĞİÖŞÜçğıöşü]{1,3}\s*\d{2,4}\b/g,'[PLAKA GİZLENDİ]');return o.replace(/\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\s+([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})\b/g,(m,a,b)=>(SAFE.has(a)||SAFE.has(b)||DISTS.includes(a))?m:'[İSİM GİZLENDİ]');}
-function loadState(){try{const d=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');if(typeof d.points==='number')points=d.points;if(typeof d.nick==='string')savedNick=d.nick;if(Array.isArray(d.approved))approvedSet=new Set(d.approved);}catch{}}
-function saveState(){try{localStorage.setItem(STORE_KEY,JSON.stringify({points,nick:savedNick,approved:Array.from(approvedSet)}));}catch{}}
-function normalizeContacts(raw){const out={};if(Array.isArray(raw)){raw.forEach(it=>{if(!it||typeof it!=='object')return;const n=String(it.name||'').trim();if(n)out[n]={email:String(it.email||'').trim().toLowerCase(),webUrl:String(it.webUrl||'').trim()};});}else if(raw&&typeof raw==='object'){Object.keys(raw).forEach(k=>{const v=raw[k],n=String(k||'').trim();if(!n)return;out[n]=typeof v==='string'?{email:v.trim().toLowerCase(),webUrl:''}:{email:String(v?.email||'').trim().toLowerCase(),webUrl:String(v?.webUrl||'').trim()};});}return out;}
-function normalizeIssues(raw){const arr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.issues)?raw.issues:[]);return arr.filter(x=>x&&typeof x==='object'&&x.code&&x.description).map(x=>Object.assign({},x,{lat:parseCoord(x.lat),lng:parseCoord(x.lng),adminApproved:x.adminApproved===true,confirms:Number(x.confirms||0),daysWaiting:Number(x.daysWaiting||0),kind:x.kind==='request'?'request':'issue'}));}
-const stCol=i=>(!i.adminApproved||i.status==='pending_admin')?'#6B21A8':i.kind==='request'?'#0369A1':i.status==='open'?'#DC2626':i.status==='in_progress'?'#EA580C':i.status==='resolved'?'#16A34A':'#475569';
-const stTxt=i=>(!i.adminApproved||i.status==='pending_admin')?'Yönetici Kontrolü Bekliyor':i.kind==='request'?(i.status==='resolved'?'İSTEK • Tamamlandı':i.status==='in_progress'?'İSTEK • Değerlendiriliyor':`İSTEK • ${i.confirms||0} Destek/Onay`):i.status==='open'?((i.pressNotified||i.daysWaiting>=7)?`CEVAPSIZ • ${i.daysWaiting} Gün • Basına İletildi`:`Cevapsız • ${i.daysWaiting} Gün`):i.status==='in_progress'?'İşlemde • Kurum İncelemesinde':i.status==='resolved'?'Çözümlendi':`Onay Bekliyor (${i.confirms||0}/3)`;
-const visIssues=()=>issues.filter(i=>(isAdmin||i.adminApproved)&&(dist==='Tüm İstanbul'||i.district===dist)&&(flt==='Tümü'||(flt==='Yönetici Onayı'&&!i.adminApproved)||(flt==='Cevapsız (7+ Gün)'&&i.kind!=='request'&&i.status==='open')||(flt==='İşlemde'&&i.status==='in_progress')||(flt==='Onay Bekleyen'&&i.status==='pending_community')||(flt==='İstekler'&&i.kind==='request')||(flt==='Çözümlenen'&&i.status==='resolved')));
-const visLiveCmp=()=>campaigns.filter(c=>isLiveCmp(c)&&(dist==='Tüm İstanbul'||c.district===dist));
-const visAdminCmp=()=>campaigns.filter(c=>dist==='Tüm İstanbul'||c.district===dist);
-function haversine(a,b,c,d){const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),s=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.atan2(Math.sqrt(s),Math.sqrt(1-s));}
-function nearestDist(lat,lng){let best='Arnavutköy',min=1e9;for(const k of Object.keys(CENTERS)){const d=haversine(lat,lng,CENTERS[k][0],CENTERS[k][1]);if(d<min){min=d;best=k;}}return best;}
-async function scanAiImage(file){
-  const buf=new Uint8Array(await file.arrayBuffer()),isJpeg=buf.length>=2&&buf[0]===0xFF&&buf[1]===0xD8,isPng=buf.length>=8&&buf[0]===0x89&&buf[1]===0x50&&buf[2]===0x4E&&buf[3]===0x47;
-  const dec=new TextDecoder('latin1'),he=Math.min(buf.length,524288),head=dec.decode(buf.subarray(0,he)).toLowerCase(),tail=buf.length>he?dec.decode(buf.subarray(Math.max(he,buf.length-131072))).toLowerCase():'';
-  const scan=head+'\n'+tail,hasExif=isJpeg&&head.includes('exif\x00\x00'),hasCap=scan.includes('digitalsourcetype/digitalcapture');
-  const strong=['trainedalgorithmicmedia','compositewithtrainedalgorithmicmedia','made with google ai','adobe firefly','stable diffusion','automatic1111','comfyui','midjourney','dall-e','ideogram','leonardo.ai','generative fill','ai-generated','ai generated','synthetically generated'];
-  const review=['c2pa.manifest','c2pa.assertions','c2pa.actions','digitalsourcetype','flux.1','chatgpt','openai','imagen'];
-  const hit=strong.find(m=>scan.includes(m));if(hit)return{blocked:true,suspicious:true,label:'Reddedildi • Yapay Zeka İzi: '+hit};
-  const rhit=!hasCap&&review.find(m=>scan.includes(m));if(rhit)return{blocked:false,suspicious:true,label:'Şüpheli • İçerik kimlik izi: '+rhit};
-  if(isPng)return{blocked:false,suspicious:true,label:'Şüpheli • PNG biçimi (ekran görüntüsü olabilir)'};
-  if(isJpeg&&!hasExif)return{blocked:false,suspicious:true,label:'Şüpheli • Kamera EXIF üst verisi eksik'};
-  return{blocked:false,suspicious:false,label:'Ön Kontrol Geçti • Kamera EXIF Mevcut'};
-}
-function openTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('act',b.dataset.t===t));['feed','map','discover','inst','send','req','kvkk'].forEach(k=>document.getElementById('tab-'+k).classList.toggle('hide',k!==t));if(t==='map')setTimeout(drawMap,60);if(t==='discover')setTimeout(drawCmpMap,60);}
-function closeModal(){document.getElementById('imgModal').classList.add('hide');document.getElementById('modalImg').src='';}
-function openAudit(code){
-  const i=issues.find(x=>x.code===code);if(!i)return;const ev=i.evidence||{};
-  document.getElementById('auditBody').innerHTML=`<strong>Denetim Dosyası • ${esc(i.code)}</strong><hr>
-    <div class="meta"><b>Tür:</b> ${i.kind==='request'?'Kamusal İstek / Öneri':'Sorun Bildirimi'}</div>
-    <div class="meta"><b>Dijital Mühür:</b> ${esc(i.seal||seal(i.code+'|'+i.district))}</div>
-    <div class="meta"><b>Tarih:</b> ${esc((i.createdAt||'').slice(0,16).replace('T',' '))}</div>
-    <div class="meta"><b>Bildiren (Nick):</b> ${esc(i.alias||'Misafir')}</div>
-    <div class="meta"><b>Kurum / İlçe:</b> ${esc(i.institution)} (${esc(i.district)})</div>
-    <div class="meta"><b>Durum:</b> ${esc(stTxt(i))}</div>
-    <div class="meta"><b>Kanıt:</b> ${ev.liveCamera?'Anlık Kamera':'Web/Diğer'} • ${ev.gpsMatched?'GPS Eşleşti':'GPS Eşleşmedi'}</div>
-    <div class="meta"><b>Görsel Kontrolü:</b> ${esc(ev.imageCheck||'Belirtilmedi')}</div>
-    <p style="font-size:13px;margin:10px 0">${esc(isAdmin?i.description:san(i.description))}</p>
-    <button class="btn" data-close-audit="1">Kapat</button>`;
-  document.getElementById('auditModal').classList.remove('hide');
-}
-function updateHeader(){
-  document.getElementById('ptsPill').textContent=`${points} puan`;
-  document.getElementById('admTag').classList.toggle('hide',!isAdmin);
-  document.getElementById('distSel').classList.toggle('hide',!isAdmin);
-  document.getElementById('admLeg').classList.toggle('hide',!isAdmin);
-  document.getElementById('cmpAdminForm').classList.toggle('hide',!isAdmin);
-  const pend=issues.filter(i=>!i.adminApproved).length;
-  document.getElementById('admStripWrap').classList.toggle('hide',!isAdmin);
-  document.getElementById('admStripText').textContent=`Yönetici Modu: Kontrol bekleyen ${pend} kayıt var • İlçe kilidi açık.`;
-  document.getElementById('locText').textContent=dist==='Tüm İstanbul'?'Tüm İstanbul (Yönetici)':`İstanbul / ${dist}${isAdmin?' (Yönetici)':' (GPS)'}`;
-}
-function render(){
-  updateHeader();
-  const fList=['Tümü',...(isAdmin?['Yönetici Onayı']:[]),'Cevapsız (7+ Gün)','İşlemde','Onay Bekleyen','İstekler','Çözümlenen'];
-  if(!fList.includes(flt))flt='Tümü';
-  const fb=document.getElementById('filterBar');
-  fb.innerHTML=fList.map(f=>`<span class="chip ${f===flt?'act':''}" data-f="${esc(f)}">${esc(f)}</span>`).join('');
-  fb.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{flt=c.dataset.f;render();});
-  const kb=document.getElementById('kodBanner');
-  if(focusCode){kb.classList.remove('hide');kb.innerHTML=`Aranan kayıt: <strong>${esc(focusCode)}</strong> <button class="chip" style="margin-left:6px" id="clearKodBtn">Temizle</button>`;document.getElementById('clearKodBtn').onclick=()=>{focusCode='';if(!isAdmin)dist=gpsDist;render();};}else kb.classList.add('hide');
-  const list=visIssues();if(focusCode)list.sort((a,b)=>(a.code===focusCode?0:1)-(b.code===focusCode?0:1));
-  const warnHtml=dataWarnings.length?`<div class="notice">${dataWarnings.map(esc).join('<br>')}</div>`:'';
-  document.getElementById('feedList').innerHTML=warnHtml+(list.length?list.map(i=>{
-    const ev=(i.evidence&&i.evidence.liveCamera&&i.evidence.gpsMatched)?' <span class="pill ev">Anlık Kamera + GPS</span>':'';
-    const done=approvedSet.has(i.code),imgUrl=safeUrl(i.imageUrl),hl=(focusCode&&i.code===focusCode)?' hl':'';
-    return `<div class="card${hl}" id="card-${esc(i.code)}"><div class="bar" style="background:${stCol(i)}"><span>${esc(stTxt(i))}</span><span>${esc(i.code)}</span></div>
-    <div class="body"><div class="cardrow"><div class="cardleft"><span class="pill">${esc(i.institution)}</span>${ev} <span class="meta">${esc(i.category)}</span>
-    <p style="margin:6px 0;font-size:13.5px;line-height:1.35">${esc(isAdmin?i.description:san(i.description))}</p></div>
-    ${imgUrl?`<div class="thumb" data-img="${esc(imgUrl)}"><img src="${esc(imgUrl)}" alt="Bildirim resmi" loading="lazy"></div>`:'<div class="thumb">Resim Yok</div>'}</div>
-    <div class="seal" data-audit="${esc(i.code)}"><span>${esc(i.seal||seal(i.code+'|'+i.district))} • ${esc((i.createdAt||'').slice(0,16).replace('T',' '))}</span><span style="text-decoration:underline">Denetim</span></div>
-    <div class="meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px">
-    <span>${esc(i.alias||'Misafir')} • ${esc(i.district)}</span><button class="chip" data-approve="${esc(i.code)}">${done?`Onaylandı (${(i.confirms||0)+1})`:`Onayla (${i.confirms||0})`}</button></div></div></div>`;
-  }).join(''):'<div class="card"><div class="body">Bu bölgede henüz yayınlanmış kayıt yok.</div></div>');
-  const baseNames=[dist==='Tüm İstanbul'?'İstanbul İlçe Belediyesi':dist+' Belediyesi','İBB (Büyükşehir Belediyesi)',elec(dist),'İSKİ','İGDAŞ','İETT','Türk Telekom / Altyapı','Karayolları 1. Bölge Müd.',(dist==='Tüm İstanbul'?'İstanbul İlçe':dist)+' Zabıta Müdürlüğü','Çevre ve Şehircilik İl Müd.'];
-  const allNames=Array.from(new Set(Object.keys(contacts).concat(baseNames)));
-  if(focusInst)allNames.sort((a,b)=>(a===focusInst?0:1)-(b===focusInst?0:1));
-  const mc=allNames.filter(n=>contacts[n]?.email&&isValidEmail(contacts[n].email)).length;
-  document.getElementById('instHeader').textContent=`Yetkili Kurumlar (${allNames.length}) • ${mc} Kayıtlı E-posta`;
-  document.getElementById('instList').innerHTML=allNames.map(n=>{const c=contacts[n]||{},em=(c.email&&isValidEmail(c.email))?c.email:'',wu=safeUrl(c.webUrl);return `<div class="card" style="${n===focusInst?'outline:2px solid #064E3B;background:#D1FAE5':''}"><div class="body"><strong>${esc(n)}</strong><div class="meta">${em?`E-posta: <a href="mailto:${esc(em)}">${esc(em)}</a>`:'E-posta henüz kaydedilmedi.'}</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${em?`<button class="chip" data-copy-email="${esc(em)}">Kopyala</button>`:''}${wu?`<a class="chip" target="_blank" rel="noopener noreferrer" href="${esc(wu)}">Resmi Site</a>`:''}</div></div></div>`;}).join('');
-  const cmpShown=isAdmin?visAdminCmp():visLiveCmp();
-  document.getElementById('cmpList').innerHTML=cmpShown.length?cmpShown.map(c=>{const live=isLiveCmp(c),wu=safeUrl(c.url);return `<div class="card" style="${live?'':'opacity:.78;border-color:#FCA5A5'}"><div class="body"><span class="pill sp">İşletme Fırsatı / Sponsorlu</span> ${live?'':'<span class="pill exp">Süresi Doldu / Pasif</span>'}<div style="font-weight:800;color:#064E3B;margin-top:5px">${esc(c.businessName)} — ${esc(c.title)}</div><div class="meta">${esc(c.description||'')}</div><div class="meta"><strong>Son gün:</strong> ${esc(c.expiresAt||'Belirtilmemiş')} • ${esc(c.district)}${c.address?' • '+esc(c.address):''}</div>${wu?`<div style="margin-top:6px"><a class="chip" target="_blank" rel="noopener noreferrer" href="${esc(wu)}">İşletme Bağlantısı</a></div>`:''}</div></div>`;}).join(''):'<div class="card"><div class="body">Bu bölgede güncel aktif kampanya yok.</div></div>';
-  if(!document.getElementById('tab-map').classList.contains('hide'))drawMap();
-  if(!document.getElementById('tab-discover').classList.contains('hide'))drawCmpMap();
-}
-function drawMap(){
-  if(!window.L)return;
-  if(!mapObj){mapObj=L.map('map').setView(CENTERS[gpsDist]||[41.1856,28.7412],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapObj);layerGrp=L.layerGroup().addTo(mapObj);}
-  layerGrp.clearLayers();const pts=visIssues().filter(i=>typeof i.lat==='number'&&typeof i.lng==='number'),b=[];
-  pts.forEach(i=>{L.circleMarker([i.lat,i.lng],{radius:10,color:'#fff',weight:2.5,fillColor:stCol(i),fillOpacity:.95}).addTo(layerGrp).bindPopup(`<b>${esc(i.institution)}</b><br>${esc(stTxt(i))}<br>${esc(isAdmin?i.description:san(i.description))}<br><button style="margin-top:5px;padding:4px 8px;border:0;border-radius:6px;background:#064E3B;color:#fff;cursor:pointer" data-focus-inst="${esc(i.institution)}">Birimi Göster</button>`);b.push([i.lat,i.lng]);});
-  document.getElementById('mapCount').textContent=`${pts.length} konumlu sorun/istek • Kampanyalar için Keşfet sekmesini açın.`;
-  mapObj.invalidateSize();if(b.length)mapObj.fitBounds(b,{padding:[35,35],maxZoom:14});else if(CENTERS[dist])mapObj.setView(CENTERS[dist],13);
-}
-function drawCmpMap(){
-  if(!window.L)return;
-  if(!cmpMap){cmpMap=L.map('cmpMap').setView(CENTERS[gpsDist]||[41.1856,28.7412],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(cmpMap);cmpGrp=L.layerGroup().addTo(cmpMap);}
-  cmpGrp.clearLayers();const pts=visLiveCmp().filter(c=>parseCoord(c.lat)!==null&&parseCoord(c.lng)!==null),b=[];
-  pts.forEach(c=>{const la=parseCoord(c.lat),ln=parseCoord(c.lng);L.circleMarker([la,ln],{radius:11,color:'#fff',weight:3,fillColor:'#0284C7',fillOpacity:.95}).addTo(cmpGrp).bindPopup(`<b>${esc(c.businessName)}</b><br>${esc(c.title)}<br>${esc(c.description||'')}<br><small>Son gün: ${esc(c.expiresAt)}</small>`);b.push([la,ln]);});
-  cmpMap.invalidateSize();if(b.length)cmpMap.fitBounds(b,{padding:[35,35],maxZoom:14});else if(CENTERS[dist])cmpMap.setView(CENTERS[dist],13);
-}
-function buildForm(cid,kind){
-  const isReq=kind==='request',p=isReq?'r':'f';
-  const cats=isReq?['Park & Yeşil Alan','Yaya Geçidi / Trafik','Aydınlatma Talebi','Bank / Kaldırım','Toplu Ulaşım','Diğer İstek']:['Altyapı','Aydınlatma','Su / Kanalizasyon','Doğalgaz','Toplu Ulaşım','Çevre / Çöp'];
-  let gpsData=null,camMeta=null,aiBlocked=false;
-  document.getElementById(cid).innerHTML=`<div class="card"><div class="body">
-    <strong>${isReq?'Yeni Kamusal İstek Oluştur':'Yeni Sorun Bildir'} (Yönetici Kontrolü Sonrası Yayın)</strong>
-    <div class="notice" style="margin-top:8px">Kayıtlar doğrudan yayınlanmaz; <strong>yönetici kontrolü</strong> ve KVKK incelemesinden sonra yayına alınır.</div>
-    <div class="encourage"><strong>Anlık Kamera ve GPS Eşleşmesi (+10 ek puan)</strong><div style="margin-top:3px">Yapay zeka ile üretilmiş görseller reddedilir; güçlü kanıt için <strong>maviGÖZ</strong> Android uygulaması önerilir.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn alt" id="${p}Gps">Canlı GPS Eşleştir</button><label class="chip" style="padding:7px 10px">Kamerayla Çek<input id="${p}Cam" type="file" accept="image/*" capture="environment" style="display:none"></label></div>
-      <div id="${p}GpsSt" class="meta">GPS eşleştirilmedi.</div><div id="${p}CamSt" class="meta">Görsel seçilmedi.</div></div>
-    <div class="field"><label>Hesap Türü</label><select id="${p}Mode"><option value="registered">1. Kayıtlı Kullanıcı (Yeşil • Kamuda Nick)</option><option value="guest" selected>2. Misafir (Turuncu)</option></select></div>
-    <div id="${p}Reg" class="hide"><div class="meta" style="margin-bottom:6px">Ad soyad, telefon ve e-posta açık JSON taslağına yazılmaz; yalnızca nick görünür.</div>
-      <div class="row2"><div class="field"><label>Adı Soyadı * (Gizli)</label><input type="text" id="${p}Name"></div><div class="field"><label>Telefon * (Gizli)</label><input type="tel" id="${p}Phone" placeholder="05xx..."></div></div>
-      <div class="row2"><div class="field"><label>Nick / Takma İsim * (Açık)</label><input type="text" id="${p}Nick" value="${esc(savedNick)}"></div><div class="field"><label>E-posta (Opsiyonel • Gizli)</label><input type="email" id="${p}Email"></div></div>
-      <div class="field"><label>Profil Resmi (Opsiyonel • Sadece Önizleme)</label><input type="file" id="${p}Av" accept="image/*"><img id="${p}AvImg" class="avprev hide" alt="Profil önizleme"></div></div>
-    <div class="row2"><div class="field"><label>İlçe</label><input type="text" id="${p}Dist" value="${esc(dist==='Tüm İstanbul'?gpsDist:dist)}" readonly></div><div class="field"><label>Kategori</label><select id="${p}Cat">${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
-    <div class="field"><label>${isReq?'Kamusal Talebiniz / Öneriniz':'Açıklama'}</label><textarea id="${p}Desc" rows="3" placeholder="Kısa, nesnel ifadelerle yazın..."></textarea></div>
-    <div class="rules"><strong>Topluluk Kuralları</strong><ul><li>Yalnızca gerçek ve güncel sorun/istekleri bildirin; <strong>yapay zeka ile üretilmiş, montajlanmış veya ekrandan çekilmiş görseller yasaktır</strong>.</li><li>Hakaret, iftira, reklam ve kişi hedef gösterme reddedilir.</li><li>Kişisel veriler gizlenir; yönetici kontrolü olmadan yayınlanmaz.</li><li>Acil durumlarda önce <strong>112 / 186 / 187</strong> hatlarını arayın.</li></ul></div>
-    <label class="checkrow"><input type="checkbox" id="${p}Chk"><span>Topluluk Kurallarını okudum. Paylaştığım içeriğin doğruluğundan ve doğabilecek hukuki sorumluluktan bizzat sorumlu olduğumu, kaydın yönetici kontrolü sonrasında yayınlanacağını kabul ediyorum.</span></label>
-    <button class="btn" id="${p}Btn" disabled>Mühürle ve Yönetici Kontrolü Taslağı Oluştur</button>
-    <div id="${p}Out" class="hide" style="margin-top:10px"><div class="notice">Yayında değildir (<code>adminApproved: false</code>). Yönetici onaylayıp <code>docs/bildirimler.json</code> dosyasına eklediğinde yayınlanır.</div><pre id="${p}Json"></pre><button class="btn alt" id="${p}Copy">JSON Kopyala</button></div>
-  </div></div>`;
-  const modeSel=document.getElementById(p+'Mode'),regDiv=document.getElementById(p+'Reg'),chk=document.getElementById(p+'Chk'),btn=document.getElementById(p+'Btn');
-  modeSel.onchange=()=>regDiv.classList.toggle('hide',modeSel.value!=='registered');
-  chk.onchange=()=>{btn.disabled=!chk.checked||aiBlocked;};
-  document.getElementById(p+'Av').onchange=e=>{const f=e.target.files?.[0],img=document.getElementById(p+'AvImg');if(img.dataset.objUrl){URL.revokeObjectURL(img.dataset.objUrl);delete img.dataset.objUrl;}if(!f){img.classList.add('hide');img.removeAttribute('src');return;}const u=URL.createObjectURL(f);img.dataset.objUrl=u;img.src=u;img.classList.remove('hide');};
-  document.getElementById(p+'Gps').onclick=()=>{const st=document.getElementById(p+'GpsSt');if(!navigator.geolocation){st.textContent='GPS desteklenmiyor.';return;}navigator.geolocation.getCurrentPosition(pos=>{gpsData={lat:+pos.coords.latitude.toFixed(6),lng:+pos.coords.longitude.toFixed(6),acc:Math.round(pos.coords.accuracy||0)};const d=nearestDist(gpsData.lat,gpsData.lng);if(!isAdmin){gpsDist=d;dist=d;document.getElementById(p+'Dist').value=d;render();}st.className='ok';st.textContent=`GPS Eşleşti: ${gpsData.lat}, ${gpsData.lng} (±${gpsData.acc} m) • ${d}`;},()=>{st.className='warn';st.textContent='GPS izni alınamadı.';},{enableHighAccuracy:true,timeout:10000});};
-  document.getElementById(p+'Cam').onchange=async e=>{const f=e.target.files?.[0],st=document.getElementById(p+'CamSt');if(!f)return;const res=await scanAiImage(f);aiBlocked=res.blocked;camMeta=res.blocked?null:{suspicious:res.suspicious,status:res.label};st.className=res.blocked?'err':(res.suspicious?'warn':'ok');st.textContent=res.label;btn.disabled=!chk.checked||aiBlocked;};
-  btn.onclick=()=>{
-    if(!chk.checked||aiBlocked)return;
-    const desc=document.getElementById(p+'Desc').value.trim(),cat=document.getElementById(p+'Cat').value,d=document.getElementById(p+'Dist').value;
-    if(desc.length<5){alert('En az 5 karakter açıklama girin.');return;}
-    let alias='Misafir #'+(1000+Math.floor(Math.random()*8999));
-    if(modeSel.value==='registered'){
-      const nm=document.getElementById(p+'Name').value.trim(),ph=document.getElementById(p+'Phone').value.replace(/\D/g,''),nk=document.getElementById(p+'Nick').value.trim(),em=document.getElementById(p+'Email').value.trim();
-      if(nm.length<3||ph.length<10||nk.length<3){alert('Kayıtlı kullanıcı için ad soyad, geçerli telefon ve en az 3 karakter nick zorunludur.');return;}
-      if(em&&!isValidEmail(em)){alert('Geçerli bir e-posta adresi girin veya boş bırakın.');return;}
-      alias=nk;savedNick=nk;saveState();
+  <header>
+    <div class="nav-wrap">
+      <a href="#" class="brand">
+        <img src="assets/icon/mavigoz_logo.png" alt="maviGÖZ Logo" />
+        <span>maviGÖZ</span>
+      </a>
+      <nav>
+        <a href="#nasil-calisir">Nasıl Çalışır?</a>
+        <a href="#mahalleler">Mahalleler</a>
+        <a href="#eglence" class="nav-fun-btn">🎮 Eğlence</a>
+        <a href="privacy.html">KVKK</a>
+      </nav>
+      <a href="#eglence" class="btn btn-primary">Eğlence</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <div class="badge">Bağımsız Sivil Vatandaş Platformu</div>
+        <h1>Sorunları Gör, Güvenle Bildir, Mahalleni Yaşat.</h1>
+        <p>
+          <strong>maviGÖZ</strong>; çevre, altyapı ve yerel sorun ya da istek bildirimlerini
+          otomatik yüz bulanıklaştırma, yönetici onayı ve yapay zeka destekli kurum eşleştirme
+          ile doğru adrese ulaştıran bağımsız ve tarafsız bildirim platformudur.
+        </p>
+        <div class="hero-actions">
+          <a href="#eglence" class="btn btn-primary">🎮 Eğlence &amp; Oyunlar</a>
+          <a href="#nasil-calisir" class="btn btn-secondary">Nasıl Çalışır?</a>
+        </div>
+        <div class="hero-trust">
+          <span>✓ Otomatik Yüz Bulanıklaştırma</span>
+          <span>✓ Yönetici Onaylı Yayın</span>
+          <span>✓ AI Kurum Eşleştirme</span>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <img src="assets/icon/mavigoz_logo.png" alt="maviGÖZ Kalkan Amblem" />
+        <h2>maviGÖZ</h2>
+        <p><em>"bağımsız ve tarafsız sivil vatandaş bildirim platformudur."</em></p>
+      </div>
+    </section>
+
+    <section id="nasil-calisir">
+      <div class="section-head">
+        <h2>Nasıl Çalışır?</h2>
+        <p>Bildirimler kontrolsüz yayınlanmaz; 4 güvenli adımda incelenir ve ilgili kuruma iletilir.</p>
+      </div>
+      <div class="grid-4">
+        <div class="card">
+          <div class="step-num">1</div>
+          <h3>Bildirimi Oluştur</h3>
+          <p>Fotoğraf çekin, konumu ve mahallenizi seçin, sorununuzu veya isteğinizi yazın.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">2</div>
+          <h3>Otomatik Yüz Gizleme</h3>
+          <p>Görsellerde yer alan insan yüzleri gizlilik için otomatik bulanıklaştırılır.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">3</div>
+          <h3>AI Ajanı &amp; Yönetici Onayı</h3>
+          <p>AI ajanı bildirimi ayıklar, gruplar ve kurumu belirleyip yönetici onayına sunar.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">4</div>
+          <h3>Kurumsal İletim</h3>
+          <p>Onaylanan bildirim şahıs değil <strong>maviGÖZ</strong> adıyla Beyaz Masa veya ilgili kuruma iletilir.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="mahalleler">
+      <div class="section-head">
+        <h2>Mahalleler</h2>
+        <p>Bildirimlerinde ve oyunlarda mahalleni seç, puanların Mahalleler Ligi’ne yazılsın.</p>
+      </div>
+      <div style="max-width:540px; margin:0 auto;">
+        <select id="mahalleSelect" style="width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid #d1fae5; font-size:0.95rem; background:#fff; color:#064e3b; margin-bottom:12px;">
+          <option value="Anadolu">Anadolu</option>
+          <option value="Hadımköy">Hadımköy</option>
+          <option value="İslambey">İslambey</option>
+          <option value="Arnavutköy Merkez">Arnavutköy Merkez</option>
+          <option value="Boğazköy">Boğazköy</option>
+          <option value="Taşoluk">Taşoluk</option>
+          <option value="Haraççı">Haraççı</option>
+          <option value="Nenehatun">Nenehatun</option>
+          <option value="Karlıbayır">Karlıbayır</option>
+          <option value="Bolluca">Bolluca</option>
+        </select>
+
+        <div style="background:#fff; border:1.5px solid #a7f3d0; border-radius:14px; padding:16px; text-align:left;">
+          <div style="font-size:1rem; font-weight:800; color:#064e3b; margin-bottom:4px;">
+            Mahallenin Adını Yaşat
+          </div>
+          <p style="font-size:0.9rem; color:#334155; margin-bottom:12px;">
+            Mahalleni bulamadın mı? Mahalleni Arnavutköy Arkadaş dünyasına ekle.
+          </p>
+          <button type="button" id="addMahalleBtn" class="btn btn-primary" style="width:100%; border-radius:10px; padding:11px 16px;">
+            ＋ Mahallemi Ekle
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="eglence">
+      <div class="section-head">
+        <h2>🎮 Eğlence &amp; Oyunlar</h2>
+        <p>9 etkileşimli oyunla Arnavutköy’ü keşfet, puan topla ve mahalleni Mahalleler Ligi’nde zirveye taşı.</p>
+      </div>
+
+      <div class="fun-stats">
+        <div class="stat-pill">Aktif Mahalle: <span id="statMahalle">Anadolu</span></div>
+        <div class="stat-pill">Toplam Puan: <span id="statScore">0</span></div>
+        <div class="stat-pill">Tamamlanan Görev: <span id="statTasks">0</span></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🎮</span><span class="game-badge">Macera</span></div>
+            <h3>Arnavutköy Macerası</h3>
+            <p>İlçenin noktalarında kararlarını ver, görevleri tamamla ve puan kazan.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('adventure')">Oyna</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🗺️</span><span class="game-badge">Keşif</span></div>
+            <h3>Mahalle Keşif Oyunu</h3>
+            <p>Anadolu’dan Bolluca’ya mahalleleri işaretle, keşif rozetlerini topla.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('explore')">Oyna</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">💎</span><span class="game-badge">Harita</span></div>
+            <h3>Hazine Avı</h3>
+            <p>İpucunu oku, gizli hazinenin saklandığı mahalle kutusunu bul.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('treasure')">Oyna</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🧩</span><span class="game-badge">Bulmaca</span></div>
+            <h3>Gizemli Bulmaca</h3>
+            <p>Yerel bilmeceleri ve kelime şifrelerini çözerek puan topla.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('puzzle')">Oyna</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🧠</span><span class="game-badge">Bilgi</span></div>
+            <h3>Arnavutköy Bilgi Yarışması</h3>
+            <p>Çoktan seçmeli sorularla bilgini sına, her doğruda puan kazan.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('quiz')">Oyna</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🏆</span><span class="game-badge">Lig</span></div>
+            <h3>Mahalleler Ligi</h3>
+            <p>Kazandığın puanlarla seçili mahallenin sıralamadaki yerini gör.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('league')">Sıralamayı Gör</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🏗️</span><span class="game-badge">Strateji</span></div>
+            <h3>Kendi Mahalleni Kur</h3>
+            <p>Ağaç, park, okul, bisiklet yolu yerleştirip hayalindeki mahalleyi kur.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('builder')">Tasarla</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">👥</span><span class="game-badge">Takım</span></div>
+            <h3>Arkadaşlarla Takım Oyunu</h3>
+            <p>Takım adını oluştur, paylaşım kodunu kopyala ve ortak göreve başla.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('team')">Takım Kur</button>
+        </div>
+
+        <div class="game-card">
+          <div>
+            <div class="game-top"><span class="game-emoji">🎁</span><span class="game-badge">Ödül</span></div>
+            <h3>Günlük Görevler ve Ödüller</h3>
+            <p>Günlük mini görevleri tamamla, bonus puanlarını hemen al.</p>
+          </div>
+          <button class="game-play-btn" onclick="openGame('daily')">Görevleri Aç</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- OYUN MODALI -->
+  <div id="gameModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">Oyun</h3>
+        <button class="modal-close" onclick="closeGame()">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-wrap">
+      <div class="footer-brand">
+        <img src="assets/icon/mavigoz_logo.png" alt="maviGÖZ Logo" />
+        <div>
+          <strong style="color: var(--forest); font-size: 1.05rem;">maviGÖZ</strong><br />
+          <span style="font-size: 0.85rem; color: var(--muted);">"bağımsız ve tarafsız sivil vatandaş bildirim platformudur."</span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="#nasil-calisir">Nasıl Çalışır?</a>
+        <a href="#mahalleler">Mahalleler</a>
+        <a href="#eglence">Eğlence</a>
+        <a href="privacy.html">Gizlilik Politikası (KVKK)</a>
+      </div>
+      <div class="footer-note">
+        © 2026 maviGÖZ — bağımsız ve tarafsız sivil vatandaş bildirim platformudur.
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const SCORE_KEY = 'mavigoz_score';
+    const TASKS_KEY = 'mavigoz_tasks';
+    const MAHALLE_KEY = 'mavigoz_custom_mahalleler';
+    const EXPLORED_KEY = 'mavigoz_explored';
+    const BUILDER_KEY = 'mavigoz_builder';
+    const DAILY_DONE_KEY = 'mavigoz_daily_done';
+
+    const DEFAULT_MAHALLELER = [
+      'Anadolu', 'Hadımköy', 'İslambey', 'Arnavutköy Merkez',
+      'Boğazköy', 'Taşoluk', 'Haraççı', 'Nenehatun', 'Karlıbayır', 'Bolluca'
+    ];
+
+    let score = parseInt(localStorage.getItem(SCORE_KEY) || '0', 10);
+    let tasksDone = parseInt(localStorage.getItem(TASKS_KEY) || '0', 10);
+
+    const sel = document.getElementById('mahalleSelect');
+    const statMahalle = document.getElementById('statMahalle');
+    const statScore = document.getElementById('statScore');
+    const statTasks = document.getElementById('statTasks');
+    const modal = document.getElementById('gameModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+
+    function updateStats() {
+      statScore.textContent = score;
+      statTasks.textContent = tasksDone;
+      statMahalle.textContent = sel.value || 'Anadolu';
+      localStorage.setItem(SCORE_KEY, score);
+      localStorage.setItem(TASKS_KEY, tasksDone);
     }
-    const now=new Date(),code='MG-34-'+(10000+(now.getTime()%90000)),inst=cat.includes('Aydınlatma')?elec(d):cat==='Su / Kanalizasyon'?'İSKİ':cat==='Doğalgaz'?'İGDAŞ':cat==='Toplu Ulaşım'?'İETT':d+' Belediyesi';
-    const obj={id:'web_'+now.getTime(),code,seal:seal(code+'|'+d+'|'+(gpsData?gpsData.lat+','+gpsData.lng:'')+'|'+now.toISOString()),kind,district:d,category:cat,institution:inst,description:desc,alias,createdAt:now.toISOString().slice(0,19),daysWaiting:0,status:'pending_admin',adminApproved:false,confirms:0,pressNotified:false,lat:gpsData?gpsData.lat:null,lng:gpsData?gpsData.lng:null,legalAccepted:true,rulesVersion:'2.0',evidence:{liveCamera:false,webPhotoSelected:Boolean(camMeta),imageCheck:camMeta?camMeta.status:'Görsel Eklenmedi',gpsMatched:Boolean(gpsData),gpsAccuracyMeters:gpsData?gpsData.acc:null}};
-    document.getElementById(p+'Json').textContent=JSON.stringify(obj,null,2);document.getElementById(p+'Out').classList.remove('hide');
-  };
-  document.getElementById(p+'Copy').onclick=()=>{navigator.clipboard?.writeText(document.getElementById(p+'Json').textContent);alert('JSON taslağı kopyalandı.');};
-}
-function setupCmpGen(){
-  const cd=document.getElementById('cDist');cd.innerHTML=DISTS.slice(1).map(d=>`<option>${d}</option>`).join('');cd.value=gpsDist;
-  document.getElementById('cExp').value=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
-  document.getElementById('cGenBtn').onclick=()=>{
-    const biz=document.getElementById('cBiz').value.trim(),title=document.getElementById('cTitle').value.trim(),expStr=document.getElementById('cExp').value.trim(),exp=parseExp(expStr);
-    if(!biz||!title||!exp||exp.getTime()<Date.now()){alert('İşletme adı, başlık ve bugünden ileri geçerli bitiş tarihi zorunludur.');return;}
-    const dn=cd.value,dc=CENTERS[dn]||[41.1856,28.7412],lat=parseCoord(document.getElementById('cLat').value)??dc[0],lng=parseCoord(document.getElementById('cLng').value)??dc[1];
-    if(lat<-90||lat>90||lng<-180||lng>180){alert('Geçerli enlem/boylam girin.');return;}
-    document.getElementById('cJson').textContent=JSON.stringify({id:'cmp_'+Date.now(),businessName:biz,title,description:document.getElementById('cDesc').value.trim(),district:dn,expiresAt:expStr,lat,lng,address:document.getElementById('cAddr').value.trim(),adminApproved:true},null,2);
-    document.getElementById('cOut').classList.remove('hide');
-  };
-  document.getElementById('cCopy').onclick=()=>{navigator.clipboard?.writeText(document.getElementById('cJson').textContent);alert('Kampanya JSON taslağı kopyalandı.');};
-}
-function detectGps(){
-  if(!navigator.geolocation)return;
-  navigator.geolocation.getCurrentPosition(async pos=>{
-    let found=nearestDist(pos.coords.latitude,pos.coords.longitude);
-    try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=tr`);if(r.ok){const j=await r.json(),a=j.address||{},cs=[a.town,a.city_district,a.county,a.suburb,a.district].map(x=>String(x||'').toLowerCase());for(const d of DISTS.slice(1)){if(cs.some(c=>c.includes(d.toLowerCase()))){found=d;break;}}}}catch{}
-    gpsDist=found;if(!isAdmin&&!focusCode)dist=found;
-    ['fDist','rDist'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=dist==='Tüm İstanbul'?gpsDist:dist;});
-    render();
-  },()=>{},{timeout:8000});
-}
-document.addEventListener('click',e=>{
-  const a=e.target.closest('[data-approve]');if(a){const code=a.dataset.approve;if(approvedSet.has(code)){alert('Her kullanıcı 1 kez onay verebilir.');return;}approvedSet.add(code);points+=5;saveState();render();return;}
-  if(e.target.closest('[data-close-audit]')){document.getElementById('auditModal').classList.add('hide');return;}
-  const aud=e.target.closest('[data-audit]');if(aud){openAudit(aud.dataset.audit);return;}
-  const img=e.target.closest('[data-img]');if(img){document.getElementById('modalImg').src=img.dataset.img;document.getElementById('imgModal').classList.remove('hide');return;}
-  const em=e.target.closest('[data-copy-email]');if(em){navigator.clipboard?.writeText(em.dataset.copyEmail);alert('E-posta kopyalandı: '+em.dataset.copyEmail);return;}
-  const fi=e.target.closest('[data-focus-inst]');if(fi){focusInst=fi.dataset.focusInst;openTab('inst');render();}
-});
-document.getElementById('imgModal').addEventListener('click',e=>{if(e.target.id==='imgModal')closeModal();});
-document.getElementById('auditModal').addEventListener('click',e=>{if(e.target.id==='auditModal')e.target.classList.add('hide');});
-async function init(){
-  loadState();
-  const kod=(new URLSearchParams(location.search).get('kod')||'').trim();
-  if(kod){focusCode=kod;dist='Tüm İstanbul';}
-  const ds=document.getElementById('distSel');ds.innerHTML=DISTS.map(d=>`<option>${d}</option>`).join('');ds.value=dist;
-  ds.onchange=()=>{if(!isAdmin)return;dist=ds.value;render();};
-  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
-  document.getElementById('shieldBtn').onclick=()=>openTab('kvkk');
-  document.getElementById('gpsRetryBtn').onclick=detectGps;
-  document.getElementById('admBtn').onclick=()=>document.getElementById('admBox').classList.toggle('hide');
-  document.getElementById('admLogin').onclick=()=>{if(document.getElementById('admPin').value.trim()===ADMIN_PIN){isAdmin=true;document.getElementById('admPin').value='';document.getElementById('admLogout').classList.remove('hide');document.getElementById('admBox').classList.add('hide');ds.value=dist;render();}else alert('Hatalı yönetici şifresi!');};
-  document.getElementById('admLogout').onclick=()=>{isAdmin=false;dist=gpsDist;ds.value=dist;document.getElementById('admLogout').classList.add('hide');render();};
-  document.getElementById('clearLocalBtn').onclick=()=>{if(!confirm('Bu tarayıcıdaki puan, onay ve nick kayıtları sıfırlansın mı?'))return;localStorage.removeItem(STORE_KEY);points=0;savedNick='';approvedSet=new Set();render();alert('Tarayıcı verileri sıfırlandı.');};
-  buildForm('tab-send','issue');buildForm('tab-req','request');setupCmpGen();
-  const bust='?t='+Date.now();
-  try{const r=await fetch('./bildirimler.json'+bust);if(r.ok)issues=normalizeIssues(await r.json());else dataWarnings.push('bildirimler.json okunamadı (HTTP '+r.status+').');}catch{dataWarnings.push('bildirimler.json yüklenemedi.');}
-  try{const r=await fetch('./kurum_mailleri.json'+bust);if(r.ok)contacts=normalizeContacts(await r.json());}catch{}
-  try{const r=await fetch('./kampanyalar.json'+bust);if(r.ok){const c=await r.json();if(Array.isArray(c))campaigns=c;}}catch{}
-  if(location.hash==='#hesap-sil')openTab('kvkk');
-  render();
-  if(focusCode){const el=document.getElementById('card-'+focusCode);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}
-  detectGps();
-}
-init();
-</script>
+
+    function addScore(pts, incTask = false) {
+      score += pts;
+      if (incTask) tasksDone += 1;
+      updateStats();
+    }
+
+    // Mahalle ekleme
+    function loadCustomMahalle() {
+      const list = JSON.parse(localStorage.getItem(MAHALLE_KEY) || '[]');
+      list.forEach(name => {
+        if (![...sel.options].some(o => o.value.toLowerCase() === name.toLowerCase())) {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          sel.appendChild(opt);
+        }
+      });
+    }
+    sel.addEventListener('change', updateStats);
+    document.getElementById('addMahalleBtn').addEventListener('click', () => {
+      const name = (prompt('Eklemek istediğiniz mahalle adını yazın:') || '').trim();
+      if (!name) return;
+      const exists = [...sel.options].find(o => o.value.toLowerCase() === name.toLowerCase());
+      if (exists) { sel.value = exists.value; updateStats(); return; }
+      const list = JSON.parse(localStorage.getItem(MAHALLE_KEY) || '[]');
+      list.push(name);
+      localStorage.setItem(MAHALLE_KEY, JSON.stringify(list));
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+      sel.value = name;
+      updateStats();
+    });
+
+    function closeGame() { modal.classList.remove('open'); }
+    modal.addEventListener('click', e => { if (e.target === modal) closeGame(); });
+
+    function openGame(type) {
+      modal.classList.add('open');
+      if (type === 'adventure') renderAdventure();
+      else if (type === 'explore') renderExplore();
+      else if (type === 'treasure') renderTreasure();
+      else if (type === 'puzzle') renderPuzzle();
+      else if (type === 'quiz') renderQuiz(0, 0);
+      else if (type === 'league') renderLeague();
+      else if (type === 'builder') renderBuilder();
+      else if (type === 'team') renderTeam();
+      else if (type === 'daily') renderDaily();
+    }
+
+    // 1. Arnavutköy Macerası
+    function renderAdventure() {
+      modalTitle.textContent = '🎮 Arnavutköy Macerası';
+      modalBody.innerHTML = `
+        <p style="margin-bottom:10px;"><strong>Bölüm 1:</strong> ${sel.value} Mahallesi’nde yürürken sokak lambasının yanmadığını fark ettin. Ne yaparsın?</p>
+        <button class="option-btn" onclick="adventureResult(true)">📸 Fotoğrafını çekip konumla birlikte maviGÖZ’den bildiririm (+30 puan)</button>
+        <button class="option-btn" onclick="adventureResult(false)">🚶‍♂️ Görmezden gelip eve giderim (+0 puan)</button>
+      `;
+    }
+    window.adventureResult = function (good) {
+      if (good) {
+        addScore(30, true);
+        modalBody.innerHTML = `<p style="color:#064e3b; font-weight:700;">Harika seçim! Bildirimin AI ajanı tarafından ilgili kuruma eşleştirildi. +30 puan kazandın!</p>`;
+      } else {
+        modalBody.innerHTML = `<p style="color:#b45309; font-weight:700;">Sorun çözülmedi. Tekrar deneyip mahallene puan kazandırabilirsin!</p>`;
+      }
+    };
+
+    // 2. Mahalle Keşif Oyunu
+    function renderExplore() {
+      const explored = JSON.parse(localStorage.getItem(EXPLORED_KEY) || '[]');
+      modalTitle.textContent = '🗺️ Mahalle Keşif Oyunu';
+      modalBody.innerHTML = `
+        <p style="margin-bottom:10px;">Keşfettiğin mahallelere tıkla ve her biri için <strong>+10 puan</strong> kazan (${explored.length}/${DEFAULT_MAHALLELER.length}):</p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          ${DEFAULT_MAHALLELER.map(m => {
+            const done = explored.includes(m);
+            return `<button class="btn ${done ? 'btn-primary' : 'btn-secondary'}" style="padding:8px 12px; font-size:0.85rem;" onclick="toggleExplore('${m}')">${done ? '✓ ' : ''}${m}</button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+    window.toggleExplore = function (m) {
+      const explored = JSON.parse(localStorage.getItem(EXPLORED_KEY) || '[]');
+      if (!explored.includes(m)) {
+        explored.push(m);
+        localStorage.setItem(EXPLORED_KEY, JSON.stringify(explored));
+        addScore(10, true);
+      }
+      renderExplore();
+    };
+
+    // 3. Hazine Avı
+    function renderTreasure() {
+      const secret = Math.floor(Math.random() * 6);
+      modalTitle.textContent = '💎 Hazine Avı';
+      modalBody.innerHTML = `
+        <p style="margin-bottom:10px;">İpucu: Hazine, Arnavutköy’ün 6 simge noktasından birinde saklı! Birini seç:</p>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+          ${[0,1,2,3,4,5].map(i => `<button class="tile" onclick="checkTreasure(${i}, ${secret})">📦</button>`).join('')}
+        </div>
+        <div id="treasureMsg" style="margin-top:12px; font-weight:700;"></div>
+      `;
+    }
+    window.checkTreasure = function (i, secret) {
+      const msg = document.getElementById('treasureMsg');
+      if (i === secret) {
+        addScore(40, true);
+        msg.style.color = '#064e3b';
+        msg.textContent = '💎 Tebrikler! Hazineyi buldun ve +40 puan kazandın!';
+      } else {
+        msg.style.color = '#b45309';
+        msg.textContent = 'Burada boş çıktı, başka bir sandık dene!';
+      }
+    };
+
+    // 4. Gizemli Bulmaca
+    function renderPuzzle() {
+      modalTitle.textContent = '🧩 Gizemli Bulmaca';
+      modalBody.innerHTML = `
+        <p style="margin-bottom:10px;"><strong>Bilmece:</strong> "Şehirde gözüm açık, yüzleri gizler, sorunları doğru kuruma iletir. Ben kimim?"</p>
+        <input id="puzzleInput" type="text" placeholder="Cevabını yaz..." style="width:100%; padding:10px 12px; border-radius:10px; border:1.5px solid #d1fae5; margin-bottom:10px;" />
+        <button class="btn btn-primary" onclick="checkPuzzle()">Cevabı Kontrol Et</button>
+        <div id="puzzleMsg" style="margin-top:10px; font-weight:700;"></div>
+      `;
+    }
+    window.checkPuzzle = function () {
+      const val = (document.getElementById('puzzleInput').value || '').trim().toLowerCase();
+      const msg = document.getElementById('puzzleMsg');
+      if (val.includes('mavigöz') || val.includes('mavigoz') || val.includes('mavi göz')) {
+        addScore(25, true);
+        msg.style.color = '#064e3b';
+        msg.textContent = '🎉 Doğru! Cevap maviGÖZ. +25 puan kazandın!';
+      } else {
+        msg.style.color = '#b45309';
+        msg.textContent = 'İpucu: Platformumuzun adını düşün 😉';
+      }
+    };
+
+    // 5. Bilgi Yarışması
+    const QUIZ = [
+      { q: 'maviGÖZ’de belediye kaynaklı sorun ve istekler öncelikle nereye yönlendirilir?', a: ['Beyaz Masa', 'Spor Kulübü', 'Hobi Derneği'], c: 0 },
+      { q: 'maviGÖZ fotoğraflarında üçüncü kişilerin gizliliği için ne uygulanır?', a: ['Yüz Bulanıklaştırma', 'Ses Ekleme', 'Çerçeve Büyütme'], c: 0 },
+      { q: 'Aşağıdakilerden hangisi listedeki mahallelerden biridir?', a: ['Taşoluk', 'Alsancak', 'Kızılay'], c: 0 }
+    ];
+    function renderQuiz(idx, correct) {
+      modalTitle.textContent = '🧠 Arnavutköy Bilgi Yarışması';
+      if (idx >= QUIZ.length) {
+        const gained = correct * 20;
+        addScore(gained, true);
+        modalBody.innerHTML = `<p style="font-size:1.05rem; font-weight:700; color:#064e3b;">Yarışma bitti! ${correct}/${QUIZ.length} doğru. +${gained} puan kazandın!</p>`;
+        return;
+      }
+      const item = QUIZ[idx];
+      modalBody.innerHTML = `
+        <p style="font-weight:700; margin-bottom:8px;">Soru ${idx + 1}/${QUIZ.length}: ${item.q}</p>
+        ${item.a.map((opt, i) => `<button class="option-btn" onclick="renderQuiz(${idx + 1}, ${correct + (i === item.c ? 1 : 0)})">${opt}</button>`).join('')}
+      `;
+    }
+    window.renderQuiz = renderQuiz;
+
+    // 6. Mahalleler Ligi
+    function renderLeague() {
+      modalTitle.textContent = '🏆 Mahalleler Ligi';
+      const active = sel.value || 'Anadolu';
+      const rows = DEFAULT_MAHALLELER.map(m => ({
+        name: m,
+        pts: (m === active ? score : 0) + (m.length * 15)
+      })).sort((a, b) => b.pts - a.pts);
+
+      modalBody.innerHTML = `
+        <p style="margin-bottom:10px;">Senin puanların aktif mahallene (<strong>${active}</strong>) eklenir:</p>
+        ${rows.map((r, i) => `
+          <div class="league-row" style="${r.name === active ? 'border:1.5px solid #0284c7; background:#e0f2fe;' : ''}">
+            <span>${i + 1}. ${r.name}</span>
+            <span>${r.pts} puan</span>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    // 7. Kendi Mahalleni Kur
+    const BUILDER_ITEMS = ['🌳', '🏫', '🚲', '🏞️', '⚽', '💡'];
+    function renderBuilder() {
+      const saved = JSON.parse(localStorage.getItem(BUILDER_KEY) || '["🌳","🏞️","","","","","","","","","","","","","",""]');
+      modalTitle.textContent = '🏗️ Kendi Mahalleni Kur';
+      modalBody.innerHTML = `
+        <p style="margin-bottom:8px;">Kutulara tıklayarak park, ağaç, okul ve bisiklet yolu ekle:</p>
+        <div class="grid-builder">
+          ${saved.map((v, i) => `<button class="tile" onclick="cycleTile(${i})">${v || '＋'}</button>`).join('')}
+        </div>
+        <button class="btn btn-primary" onclick="saveBuilderReward()">Tasarımı Kaydet (+15 Puan)</button>
+      `;
+    }
+    window.cycleTile = function (i) {
+      const saved = JSON.parse(localStorage.getItem(BUILDER_KEY) || '["🌳","🏞️","","","","","","","","","","","","","",""]');
+      const idx = BUILDER_ITEMS.indexOf(saved[i]);
+      saved[i] = idx === -1 ? BUILDER_ITEMS[0] : (idx === BUILDER_ITEMS.length - 1 ? '' : BUILDER_ITEMS[idx + 1]);
+      localStorage.setItem(BUILDER_KEY, JSON.stringify(saved));
+      renderBuilder();
+    };
+    window.saveBuilderReward = function () {
+      addScore(15, true);
+      closeGame();
+    };
+
+    // 8. Arkadaşlarla Takım Oyunu
+    function renderTeam() {
+      modalTitle.textContent = '👥 Arkadaşlarla Takım Oyunu';
+      const code = 'MVG-' + Math.floor(1000 + Math.random() * 9000);
+      modalBody.innerHTML = `
+        <p style="margin-bottom:10px;">Takımını oluştur, davet kodunu arkadaşlarınla paylaş:</p>
+        <input id="teamName" type="text" placeholder="Takım adı (örn: Hadımköy Kartalları)" style="width:100%; padding:10px 12px; border-radius:10px; border:1.5px solid #d1fae5; margin-bottom:10px;" />
+        <div style="background:#ecfdf5; padding:12px; border-radius:10px; font-weight:800; color:#064e3b; margin-bottom:12px;">Davet Kodu: ${code}</div>
+        <button class="btn btn-primary" onclick="addScore(20, true); closeGame();">Takımı Kur (+20 Puan)</button>
+      `;
+    }
+
+    // 9. Günlük Görevler ve Ödüller
+    function renderDaily() {
+      const done = JSON.parse(localStorage.getItem(DAILY_DONE_KEY) || '[]');
+      const tasks = [
+        { id: 't1', title: 'Mahalleni seç ve kontrol et', pts: 15 },
+        { id: 't2', title: 'Bilgi yarışmasında 1 soru çöz', pts: 20 },
+        { id: 't3', title: 'Keşif oyununda 1 mahalle işaretle', pts: 15 }
+      ];
+      modalTitle.textContent = '🎁 Günlük Görevler ve Ödüller';
+      modalBody.innerHTML = tasks.map(t => {
+        const isDone = done.includes(t.id);
+        return `
+          <div class="task-row">
+            <span>${t.title} <strong>(+${t.pts}p)</strong></span>
+            <button class="btn ${isDone ? 'btn-secondary' : 'btn-primary'}" style="padding:6px 12px; font-size:0.8rem;" ${isDone ? 'disabled' : ''} onclick="claimDaily('${t.id}', ${t.pts})">
+              ${isDone ? 'Alındı ✓' : 'Ödülü Al'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+    window.claimDaily = function (id, pts) {
+      const done = JSON.parse(localStorage.getItem(DAILY_DONE_KEY) || '[]');
+      if (!done.includes(id)) {
+        done.push(id);
+        localStorage.setItem(DAILY_DONE_KEY, JSON.stringify(done));
+        addScore(pts, true);
+      }
+      renderDaily();
+    };
+
+    loadCustomMahalle();
+    updateStats();
+  </script>
 </body>
 </html>
