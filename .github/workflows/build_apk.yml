@@ -38,7 +38,7 @@ jobs:
 
       - name: Dosyalari Kontrol Et
         run: |
-          for f in main.dart core.dart campaign_page.dart create_sheet.dart legal_compliance.dart; do
+          for f in main.dart core.dart campaign_page.dart create_sheet.dart legal_compliance.dart entertainment_page.dart neighborhood_picker.dart; do
             if [ ! -f "lib/$f" ]; then
               echo "EKSIK DOSYA: lib/$f"
               exit 1
