@@ -2953,6 +2953,7 @@ class _MainScreenState extends State<MainScreen> {
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFA7F3D0))),
         clipBehavior: Clip.antiAlias,
         child: Stack(children: [img, ..._blurOverlays(item, size, size, bw: 24, bh: 16, sigma: 8)]),
+        ),
       ),
     );
   }
