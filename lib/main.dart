@@ -410,7 +410,7 @@ class _MainScreenState extends State<MainScreen> {
       code: code,
       seal: (m['seal']?.toString().trim().isNotEmpty == true)
           ? m['seal'].toString().trim()
-          : makeSeal('$code|$dist\vert{}${created.toIso8601String()}'),
+          : makeSeal('$code|$dist|${created.toIso8601String()}'),
       reporterId: m['reporterId']?.toString() ?? 'ornek',
       district: dist,
       category: m['category']?.toString().trim() ?? 'Altyapı',
@@ -684,7 +684,7 @@ class _MainScreenState extends State<MainScreen> {
           _issues.clear();
           _issues.addAll(loadedIssues);
         }
-        if (loadedPoints != null) _myPoints = loadedPoints;
+        if (loadedPoints != null) _myPoints = loadedPoints!;
         if (loadedConfirmed.isNotEmpty) {
           _confirmed.clear();
           _confirmed.addAll(loadedConfirmed);
@@ -788,10 +788,511 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('maviGÖZ İletim E-posta Adresi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'maviGÖZ E-posta',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final raw = ctrl.text.trim().toLowerCase();
+              if (raw.isNotEmpty && !isValidEmail(raw)) {
+                _snack('Geçerli bir e-posta adresi girin.');
+                return;
+              }
+              setState(() => _maviGozEmail = raw);
+              await _saveMaviGozEmail();
+              if (ctx.mounted) Navigator.pop(ctx);
+              _snack('Kaydedildi.');
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _detectGpsAndDistrict() async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        if (mounted) _snack('Cihaz konumu (GPS) kapalı. Bölge tespiti için konumu açın.');
+        return;
+      }
+      var p = await Geolocator.checkPermission();
+      if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+      if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
+        if (mounted) _snack('Konum izni kapalı. Bölge tespiti için GPS iznini açın.');
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition();
+      var found = nearestDistrict(pos.latitude, pos.longitude);
+      final geoUri = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.latitude}&lon=${pos.longitude}&accept-language=tr',
+      );
+      final body = await _httpGetBody(geoUri);
+      if (body != null) {
+        final j = jsonDecode(body);
+        if (j is Map && j['address'] is Map) {
+          final addr = j['address'] as Map;
+          final candidates = [
+            addr['town'],
+            addr['city_district'],
+            addr['county'],
+            addr['suburb'],
+            addr['district'],
+          ].map((e) => e?.toString().toLowerCase() ?? '').toList();
+          for (final d in kDistricts.where((x) => x != 'Tüm İstanbul')) {
+            if (candidates.any((c) => c.contains(d.toLowerCase()))) {
+              found = d;
+              break;
+            }
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _gps = LatLng(pos.latitude, pos.longitude);
+          _gpsDistrict = found;
+          _gpsResolved = true;
+          if (!_admin) _district = found;
+        });
+      }
+    } catch (_) {}
+  }
+
+  List<InstItem> get _institutions {
+    final pre = _district == 'Tüm İstanbul' ? 'İstanbul İlçe' : _district;
+    return [
+      InstItem('$pre Belediyesi', 'Altyapı, Yol ve Temizlik', '%68', '2.4 İş Günü'),
+      InstItem('İBB (Büyükşehir Belediyesi)', 'Ana Arter ve Ulaşım', '%64', '3.1 İş Günü'),
+      InstItem(electricFor(_district), 'Elektrik ve Aydınlatma', '%74', '1.8 İş Günü'),
+      InstItem('İSKİ', 'Su, Kanalizasyon ve Rögar', '%81', '1.2 İş Günü'),
+      InstItem('İGDAŞ', 'Doğalgaz Hat Güvenliği', '%89', '0.8 İş Günü'),
+      InstItem('İETT', 'Duraklar ve Toplu Ulaşım', '%71', '2.1 İş Günü'),
+      InstItem('Türk Telekom / Altyapı', 'Açık Kablo ve Menhol', '%58', '4.2 İş Günü'),
+      InstItem('Karayolları 1. Bölge Müd.', 'Otoyol ve Bağlantı Yolları', '%61', '3.8 İş Günü'),
+      InstItem('$pre Zabıta Müdürlüğü', 'Kaldırım İşgali ve Çevre', '%76', '1.5 İş Günü'),
+      InstItem('Çevre ve Şehircilik İl Müd.', 'Hafriyat ve Çevre', '%63', '3.5 İş Günü'),
+      ..._customInsts,
+    ];
+  }
+
+  Future<void> _authenticateAdminWithFingerprint() async {
+    if (_authBusy) return;
+    setState(() => _authBusy = true);
+    try {
+      final supported = await _localAuth.isDeviceSupported();
+      final canCheck = await _localAuth.canCheckBiometrics;
+      if (!supported || !canCheck) {
+        _snack('Bu cihaz parmak izi/biyometrik doğrulamayı desteklemiyor.');
+        return;
+      }
+      final ok = await _localAuth.authenticate(
+        localizedReason: 'Yönetici modunu açmak için parmak izinizi okutun',
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+          useErrorDialogs: true,
+        ),
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _admin = true);
+        _snack('Parmak izi doğrulandı. Yönetici modu açıldı.');
+      } else {
+        _snack('Parmak izi doğrulaması iptal edildi.');
+      }
+    } on PlatformException catch (e) {
+      if (e.code == 'NotEnrolled') {
+        _snack('Cihazda kayıtlı parmak izi yok. Telefon Ayarlarından parmak izi ekleyin.');
+      } else if (e.code == 'LockedOut' || e.code == 'PermanentlyLockedOut') {
+        _snack('Çok fazla hatalı deneme yapıldı. Önce ekran kilidini açıp tekrar deneyin.');
+      } else if (e.code == 'NotAvailable' || e.code == 'PasscodeNotSet') {
+        _snack('Önce telefon ayarlarından ekran kilidi ve parmak izi tanımlayın.');
+      } else {
+        _snack('Parmak izi hatası: ${e.message ?? e.code}');
+      }
+    } catch (_) {
+      _snack('Parmak izi okuyucu şu anda kullanılamıyor.');
+    } finally {
+      if (mounted) setState(() => _authBusy = false);
+    }
+  }
+
+  void _onHeaderDistrictTap() {
+    if (!_admin) {
+      _snack('Bölge canlı GPS ile belirlenir ($_gpsDistrict). Değiştirme yalnızca yöneticiye açıktır.');
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        builder: (_, sc) => Column(
           children: [
-            const Text(
-              'Kayıtlı kullanıcıların taslağı önce sizin kontrolünüze gönderebileceği maviGÖZ adresini girin. '
-              '
+            const Padding(
+              padding: EdgeInsets.all(14),
+              child: Text('Yönetici Bölge Seçimi (39 İlçe)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                controller: sc,
+                itemCount: kDistricts.length,
+                itemBuilder: (_, i) {
+                  final d = kDistricts[i];
+                  return ListTile(
+                    title: Text(d, style: TextStyle(fontWeight: d == _district ? FontWeight.bold : FontWeight.normal)),
+                    trailing: d == _district ? const Icon(Icons.check_circle, color: kDeepForest) : null,
+                    onTap: () {
+                      setState(() => _district = d);
+                      Navigator.pop(ctx);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showShieldInfo() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('maviGÖZ • Gizlilik & Güvenlik'),
+        content: const SingleChildScrollView(
+          child: Text(
+            '• Bağımsızlık: maviGÖZ halkın sesi resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.\n\n'
+            '• KVKK & Gizlilik: Kayıtlı kullanıcıların ad soyad, telefon ve e-posta bilgileri gizli tutulur; kamuda yalnızca nick görünür. Açık metinlerde T.C., telefon, plaka ve özel isimler maskelenir.\n\n'
+            '• Kayıt Kuralları: Bildirim başına tek anlık fotoğraf alınır; istekler en fazla 200 karakterdir. Aynı konum/kategoride benzer kayıtlar mükerrer uyarısıyla yönlendirilir.\n\n'
+            '• Çözüm & Teşekkür: Çözülen sorunlarda tek sonrası fotoğrafı yönetici kontrolüyle yayınlanır ve Topluluk Teşekkür Rozeti açılır.\n\n'
+            '• Misafir Kullanımı: Misafirler için kayıt, profil, takip kodu, kişisel bilgi, puan ve e-posta yoktur. Kamusal sorun bildirimi ve istek gönderilebilir; yönetici onayından sonra yayınlanır.\n\n'
+            '• Cihaz Kaydı & Yedek: Yeni kayıtlarınız ve puanlarınız cihaz hafızasında tutulur. Yöneticinin web için kopyaladığı anonim JSON dosyasında kişisel iletişim verileri yer almaz.\n\n'
+            '• Yönetici Girişi & Kanıt: Yönetici modu şifre yerine cihazın parmak izi okuyucusuyla açılır. Ekrandaki doğrulama özeti teknik kayıt takibidir; resmi zaman damgası değildir.',
+            style: TextStyle(fontSize: 12.5, height: 1.4),
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+      ),
+    );
+  }
+
+  List<IssueItem> get _visibleIssues {
+    return _issues.where((e) {
+      if (_hidden.contains(e.id) || _blocked.contains(e.alias)) return false;
+      if (!_admin && !e.adminApproved) return false;
+      if (_district != 'Tüm İstanbul' && e.district != _district) return false;
+      if (_filter == 'Yönetici Onayı') return !e.adminApproved || e.resolvedPending;
+      if (_filter == 'Cevapsız (7+ Gün)') return e.kind == 'issue' && e.status == 'open';
+      if (_filter == 'İşlemde') return e.status == 'in_progress';
+      if (_filter == 'Onay Bekleyen') return e.status == 'pending_community';
+      if (_filter == 'İstekler') return e.kind == 'request';
+      if (_filter == 'Çözümlenen') return e.status == 'resolved';
+      return true;
+    }).toList();
+  }
+
+  void _confirmIssue(IssueItem item) {
+    if (_isGuest) {
+      _snack('Misafir modunda onay ve puan yoktur; sorun ve istek bildirebilirsiniz.');
+      return;
+    }
+    if (_confirmed.contains(item.id)) {
+      _snack('Her kullanıcı 1 kez onay verebilir.');
+      return;
+    }
+    final isReq = item.kind == 'request';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isReq ? 'İstek Destek Onayı' : 'Vatandaş Onay Beyanı'),
+        content: Text(isReq
+            ? '${item.code} numaralı kamusal isteği destekleyip onaylıyor musunuz? (+5 puan)'
+            : '${item.code} numaralı sorunun sahada devam ettiğini bizzat gözlemlediğinizi onaylıyor musunuz? (+5 puan)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              setState(() {
+                _confirmed.add(item.id);
+                item.confirms++;
+                _myPoints += 5;
+                if (!isReq && item.status == 'pending_community' && item.confirms >= 3) {
+                  item.status = 'open';
+                }
+              });
+              _saveIssues();
+              _saveUserState();
+              _snack('Onay eklendi (+5 puan).');
+            },
+            child: const Text('Onaylıyorum'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _thankResolved(IssueItem item) {
+    if (_isGuest) {
+      _snack('Misafir modunda teşekkür ve puan yoktur.');
+      return;
+    }
+    if (_thanked.contains(item.id)) {
+      _snack('Bu çözüm için zaten teşekkür ettiniz.');
+      return;
+    }
+    setState(() {
+      _thanked.add(item.id);
+      item.thanksCount++;
+      _myPoints += 2;
+    });
+    _saveIssues();
+    _saveUserState();
+    _snack('Topluluk teşekkürü eklendi (+2 puan).');
+  }
+
+  Future<void> _openResolutionSheet(IssueItem item) async {
+    if (_isGuest) {
+      _snack('Misafir modunda çözüm fotoğrafı gönderilemez; sorun ve istek bildirebilirsiniz.');
+      return;
+    }
+    final res = await showModalBottomSheet<ResolutionSubmission>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ResolutionSheet(item: item, isAdmin: _admin),
+    );
+    if (res == null) return;
+    setState(() {
+      item.resolvedImagePath = res.imagePath;
+      item.resolvedGpsVerified = res.gpsVerified;
+      item.resolvedImageCheckStatus = res.imageCheckStatus;
+      item.resolvedImageFindings = List<String>.from(res.imageFindings);
+      item.resolvedNote = res.note;
+      item.resolvedByAlias = _currentAlias;
+      if (_admin) {
+        item.status = 'resolved';
+        item.resolvedPending = false;
+        item.resolvedAt = DateTime.now();
+      } else {
+        item.resolvedPending = true;
+      }
+    });
+    _saveIssues();
+    _snack(_admin
+        ? '${item.code} çözüm fotoğrafıyla kapatıldı. Topluluk Teşekkür Rozeti aktif.'
+        : 'Çözüm fotoğrafı yönetici kontrolüne gönderildi.');
+  }
+
+  Future<void> _approveByAdmin(IssueItem item) async {
+    final isGuestItem = _isGuestIssue(item);
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(item.kind == 'request' ? 'Kamusal İstek Doğrulaması' : 'Kamusal Sorun Doğrulaması'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${item.code} • ${item.district}${isGuestItem ? ' • Misafir Bildirimi' : ''}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: kDeepForest),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Text(
+                  sanitizeText(item.description),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                item.kind == 'request'
+                    ? 'Bu kayıt kişisel bilgi içermeyen gerçek bir kamusal istek mi? Yalnızca kamusal içerikler onaylanıp yayınlanmalıdır.'
+                    : 'Bu bildirim kişisel bilgi içermeyen gerçek bir kamusal sorun mu? Yalnızca kamusal içerikler onaylanıp yayınlanmalıdır.',
+                style: const TextStyle(fontSize: 12, height: 1.35),
+              ),
+              if (isGuestItem)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Misafir bildirimi olduğu için kayıt, e-posta ve puan verilmez; sadece yayınlanır.',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF9A3412)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Vazgeç')),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, 'reject'),
+            child: const Text('Reddet', style: TextStyle(color: Colors.red)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'approve'),
+            child: const Text('Onayla ve Yayınla'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || action == 'cancel') return;
+    if (action == 'reject') {
+      setState(() => _issues.removeWhere((x) => x.id == item.id));
+      _saveIssues();
+      _snack('${item.code} kamusal sorun kapsamında görülmedi ve reddedildi.');
+      return;
+    }
+    final bonus = (!isGuestItem && item.liveCamera && item.gpsVerified && !item.imageSuspicious) ? 10 : 0;
+    final award = (!isGuestItem && item.reporterId == _userId) ? 25 + bonus : 0;
+    setState(() {
+      item.adminApproved = true;
+      item.status = 'pending_community';
+      if (award > 0) _myPoints += award;
+    });
+    _saveIssues();
+    if (!isGuestItem) _saveUserState();
+    _snack(
+      isGuestItem
+          ? '${item.code} yayınlandı (Misafir — puan verilmez).'
+          : 'Yönetici onayından geçti ve yayına alındı${award > 0 ? ' (+$award puan${bonus > 0 ? ', Anlık Kamera + GPS bonusu dahil' : ''})' : ''}.',
+    );
+  }
+
+  void _approveResolutionByAdmin(IssueItem item) {
+    setState(() {
+      item.status = 'resolved';
+      item.resolvedPending = false;
+      item.resolvedAt = DateTime.now();
+      if (!_isGuestAlias(item.resolvedByAlias) && item.resolvedByAlias == _currentAlias) _myPoints += 15;
+    });
+    _saveIssues();
+    _saveUserState();
+    _snack('${item.code} çözüldü olarak onaylandı. Topluluk Teşekkür Rozeti açıldı.');
+  }
+
+  void _rejectResolutionByAdmin(IssueItem item) {
+    setState(() {
+      item.resolvedImagePath = null;
+      item.resolvedImageUrl = null;
+      item.resolvedPending = false;
+      item.resolvedByAlias = null;
+      item.resolvedGpsVerified = false;
+      item.resolvedImageCheckStatus = '';
+      item.resolvedImageFindings = [];
+      item.resolvedNote = null;
+    });
+    _saveIssues();
+    _snack('Çözüm fotoğrafı reddedildi, kayıt önceki durumunda kaldı.');
+  }
+
+  void _openAudit(IssueItem item) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Denetim Dosyası • ${item.code}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kDeepForest)),
+              const Divider(),
+              Text('Tür: ${item.kind == 'request' ? 'Kamusal İstek / Öneri' : 'Sorun Bildirimi'}', style: const TextStyle(fontSize: 12)),
+              Text('Kayıt Doğrulama Özeti: ${item.seal}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              Text('Tarih Bilgisi: ${fmtDate(item.createdAt)}', style: const TextStyle(fontSize: 12)),
+              Text('Bildiren (Açık Nick): ${item.alias}', style: const TextStyle(fontSize: 12)),
+              if (_admin && item.privateContact != null)
+                Text(
+                  'Özel İletişim (Yalnızca Yönetici): ${item.privateContact}',
+                  style: TextStyle(fontSize: 11.5, color: Colors.brown.shade900, fontWeight: FontWeight.w600),
+                ),
+              Text('Kurum / İlçe: ${item.institution} (${item.district})', style: const TextStyle(fontSize: 12)),
+              Text('KVKK Gizlilik: Kişisel veriler ve ${item.blurZones.length} görsel alan korumalı', style: const TextStyle(fontSize: 12)),
+              Text(
+                'Kanıt Durumu: ${item.liveCamera ? 'Anlık Kamera' : 'Görsel Yok/Diğer'} • ${item.gpsVerified ? 'GPS Eşleşti${item.gpsAccuracy != null ? ' (±${item.gpsAccuracy!.round()} m)' : ''}' : 'GPS Eşleşmedi'}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              Text('Sorumluluk Onayı: ${item.legalAccepted ? 'Doğruluk ve hukuki sorumluluk onaylandı' : 'Belirtilmedi'}', style: const TextStyle(fontSize: 12)),
+              Text(
+                'Görsel Gerçeklik Kontrolü: ${item.imageCheckStatus}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: item.imageSuspicious ? Colors.orange.shade900 : kDeepForest),
+              ),
+              if (item.resolvedAt != null)
+                Text('Çözüm Tarihi: ${fmtDate(item.resolvedAt!)} • Topluluk Teşekkürü: ${item.thanksCount}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF15803D))),
+              if (item.resolvedNote != null && item.resolvedNote!.isNotEmpty)
+                Text('Çözüm Notu: ${item.resolvedNote}', style: const TextStyle(fontSize: 12)),
+              if (_admin && item.imageFindings.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text('Bulgu: ${item.imageFindings.join(' • ')}', style: const TextStyle(fontSize: 11, color: Colors.red)),
+                ),
+              const SizedBox(height: 10),
+              if (!_isGuest && item.adminApproved)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _openInstitutionEmailDraft(item);
+                              },
+                              icon: const Icon(Icons.mail_outline, size: 16),
+                              label: const Text('E-posta Taslağı', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _copyInstitutionMessage(item);
+                              },
+                              icon: const Icon(Icons.copy, size: 16),
+                              label: const Text('Metni Kopyala', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          'Açılacak seçenekte kendi kayıtlı bilgilerinizi açık rızayla ekleyebilir, alt notta uygulamadan gittiği ve resmi olmadığı belirtilir.',
+                          style: TextStyle(fontSize: 10.5, color: Colors.grey.shade700),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_isGuest)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all
