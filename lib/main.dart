@@ -781,50 +781,38 @@ class _MainScreenState extends State<MainScreen> {
     } catch (_) {}
   }
 
-  void _openMaviGozEmailDialog() {
+ void _openMaviGozEmailDialog() {
     if (!_admin) return;
     final ctrl = TextEditingController(text: _maviGozEmail);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('maviGÖZ İletim E-posta Adresi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Kayıtlı kullanıcıların taslağı önce sizin kontrolünüze gönderebileceği maviGÖZ adresini girin. '
-              'APK içine şifre konmaz; gelen iletileri kontrol edip ilgili kuruma siz iletirsiniz.\n\n'
-              'Tüm kullanıcı telefonlarına otomatik dağılması için kurum_mailleri.json içine "_mavigoz_email" alanını da ekleyebilirsiniz.',
-              style: TextStyle(fontSize: 11.5, height: 1.35),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: ctrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'maviGÖZ E-posta (boş bırakırsanız kapanır)',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-          ],
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'maviGÖZ E-posta',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç'),
+          ),
           FilledButton(
             onPressed: () async {
               final raw = ctrl.text.trim().toLowerCase();
               if (raw.isNotEmpty && !isValidEmail(raw)) {
-                _snack('Geçerli bir e-posta adresi girin veya boş bırakın.');
+                _snack('Geçerli bir e-posta adresi girin.');
                 return;
               }
               setState(() => _maviGozEmail = raw);
               await _saveMaviGozEmail();
               if (ctx.mounted) Navigator.pop(ctx);
-              _snack(raw.isEmpty
-                  ? 'maviGÖZ iletim adresi kaldırıldı; sadece doğrudan taslak açık kalır.'
-                  : 'maviGÖZ iletim adresi kaydedildi: $raw');
+              _snack('Kaydedildi.');
             },
             child: const Text('Kaydet'),
           ),
@@ -832,6 +820,7 @@ class _MainScreenState extends State<MainScreen> {
       ),
     );
   }
+  
 
   Future<void> _detectGpsAndDistrict() async {
     try {
@@ -905,14 +894,14 @@ class _MainScreenState extends State<MainScreen> {
     try {
       final supported = await _localAuth.isDeviceSupported();
       final canCheck = await _localAuth.canCheckBiometrics;
-      if (!supported || !canCheck) {
-        _snack('Bu cihaz parmak izi/biyometrik doğrulamayı desteklemiyor.');
+      if (!supported && !canCheck) {
+        _snack('Bu cihaz parmak izi/ekran kilidi doğrulamasını desteklemiyor.');
         return;
       }
       final ok = await _localAuth.authenticate(
         localizedReason: 'Yönetici modunu açmak için parmak izinizi okutun',
         options: const AuthenticationOptions(
-          biometricOnly: true,
+          biometricOnly: false,
           stickyAuth: true,
           useErrorDialogs: true,
         ),
@@ -1144,7 +1133,7 @@ class _MainScreenState extends State<MainScreen> {
                 item.kind == 'request'
                     ? 'Bu kayıt kişisel bilgi içermeyen gerçek bir kamusal istek mi? Yalnızca kamusal içerikler onaylanıp yayınlanmalıdır.'
                     : 'Bu bildirim kişisel bilgi içermeyen gerçek bir kamusal sorun mu? Yalnızca kamusal içerikler onaylanıp yayınlanmalıdır.',
-                style: const TextStyle(fontSize: 12, height: 1.35),
+                style: TextStyle(fontSize: 12, height: 1.35),
               ),
               if (isGuestItem)
                 const Padding(
@@ -2642,6 +2631,7 @@ class _MainScreenState extends State<MainScreen> {
                       'halkın sesi',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: Color(0xFFD1FAE5), fontWeight: FontWeight.w400),
+ 
                     ),
                   ),
                   if (_admin) ...[
@@ -2887,8 +2877,8 @@ class _MainScreenState extends State<MainScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: kDeepForest,
-                        foregroundColor: Colors.white,
+                        backgroundColor: const Color(0xFFF0FDF4),
+                        foregroundColor: kDeepForest,
                         side: const BorderSide(color: kDeepForest, width: 1.5),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
@@ -3041,7 +3031,7 @@ class _MainScreenState extends State<MainScreen> {
                   final w = c.maxWidth;
                   const h = 380.0;
                   final Widget img = hasFile
-                      ? Image.file(File(filePath), width: w, height: h, fit: BoxFit.contain)
+                      ? Image.file(File(filePath!), width: w, height: h, fit: BoxFit.contain)
                       : Image.network(url!.trim(), width: w, height: h, fit: BoxFit.contain);
                   return Stack(children: [img, if (blurItem != null) ..._blurOverlays(blurItem, w, h)]);
                 },
@@ -3946,17 +3936,17 @@ class _MainScreenState extends State<MainScreen> {
               borderRadius: BorderRadius.circular(12),
               side: const BorderSide(color: Color(0xFFFB923C)),
             ),
-            child: const Padding(
-              padding: EdgeInsets.all(11),
+            child: Padding(
+              padding: const EdgeInsets.all(11),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Misafir Modu (Kayıtsız)',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF9A3412)),
                   ),
-                  SizedBox(height: 4),
-                  Text(
+                  const SizedBox(height: 4),
+                  const Text(
                     '• Misafir için kayıt, profil, takip kodu veya kişisel bilgi yoktur.\n'
                     '• Kamusal sorun bildirimi ve istek gönderebilirsiniz (yazarak veya konuşarak); yönetici onayından sonra yayınlanır.\n'
                     '• Puan, sıralama, onay/teşekkür, çözüm fotoğrafı ve e-posta yoktur; yayınlanan kamusal sorun ve istekler görünür.\n'
@@ -4145,41 +4135,41 @@ class _MainScreenState extends State<MainScreen> {
             title: const Text('Hesabımı Kalıcı Olarak Sil', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
             subtitle: const Text('Ad soyad, telefon, nick, e-posta ve profil resmini sil', style: TextStyle(fontSize: 11)),
             onTap: () => showDialog(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Hesabı Sil'),
-                content: const Text('Kayıtlı tüm profil verileriniz kalıcı olarak silinecektir. Onaylıyor musunuz?'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red),
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      setState(() {
-                        _regName = '';
-                        _regPhone = '';
-                        _regNick = '';
-                        _regEmail = '';
-                        _regAvatarPath = null;
-                        _regNameCtrl.clear();
-                        _regPhoneCtrl.clear();
-                        _regNickCtrl.clear();
-                        _regEmailCtrl.clear();
-                        _accountMode = AccountMode.guest;
-                      });
-                      await _saveAccount();
-                      try {
-                        final prefs = await SharedPreferences.getInstance();
-                        await prefs.remove(_kUserStateKey);
-                      } catch (_) {}
-                      _snack('Hesap verileriniz temizlendi.');
-                    },
-                    child: const Text('Sil'),
-                  ),
-                ],
-              ),
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Hesabı Sil'),
+              content: const Text('Kayıtlı tüm profil verileriniz kalıcı olarak silinecektir. Onaylıyor musunuz?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _regName = '';
+                      _regPhone = '';
+                      _regNick = '';
+                      _regEmail = '';
+                      _regAvatarPath = null;
+                      _regNameCtrl.clear();
+                      _regPhoneCtrl.clear();
+                      _regNickCtrl.clear();
+                      _regEmailCtrl.clear();
+                      _accountMode = AccountMode.guest;
+                    });
+                    await _saveAccount();
+                    try {
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.remove(_kUserStateKey);
+                    } catch (_) {}
+                    _snack('Hesap verileriniz temizlendi.');
+                  },
+                  child: const Text('Sil'),
+                ),
+              ],
             ),
           ),
+        ),
       ],
     );
   }
