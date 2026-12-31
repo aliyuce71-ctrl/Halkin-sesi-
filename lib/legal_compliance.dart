@@ -71,11 +71,46 @@ class LegalNoticeScreen extends StatefulWidget {
 class _LegalNoticeScreenState extends State<LegalNoticeScreen> {
   bool _checked = false;
 
-  Future<void> _openUrl(String raw) async {
-    final uri = Uri.parse(raw);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+  void _showPrivacyPolicyDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Gizlilik Politikası'),
+        content: const SingleChildScrollView(
+          child: Text(
+            '1. Veri Sorumlusu ve Kapsam\n'
+            'maviGÖZ halkın sesi, bağımsız bir vatandaş bildirim ve yerel katılım platformudur. '
+            'Resmi bir devlet kurumu uygulaması değildir ve herhangi bir kamu kurumunu temsil etmez.\n\n'
+            '2. Toplanan Veriler ve Kullanım Amaçları\n'
+            '• Misafir Modu: Ad, soyad, telefon, e-posta veya profil bilgisi toplanmaz.\n'
+            '• Kayıtlı Kullanıcı Modu: Kendi rızanızla girdiğiniz ad-soyad, telefon, e-posta (isteğe bağlı), '
+            'nick ve profil fotoğrafı cihaz hafızasında tutulur. Kamuya açık akışta yalnızca nick görünür.\n'
+            '• Konum (GPS): Yalnızca ilçe/bölge tespiti ve bildirim konumunu doğrulamak için kullanılır.\n'
+            '• Kamera / Galeri: Yalnızca sorun bildirimi veya çözüm fotoğrafı eklemeniz durumunda erişilir.\n'
+            '• Teknik Kayıtlar: Harita karoları ve barındırma isteklerinde IP/teknik veri işlenebilir.\n\n'
+            '3. Kişisel Verilerin Korunması\n'
+            'Açık metinlerde yer alan T.C. kimlik numarası, telefon numarası, e-posta ve plaka gibi '
+            'kişisel veriler otomatik olarak maskelenir.\n\n'
+            '4. Verilerin Saklanması ve Silinmesi\n'
+            '${LegalConfig.retentionPolicy} '
+            'Kayıtlı kullanıcılar "Hesap → Hesabımı Kalıcı Olarak Sil" seçeneğiyle tüm profil verilerini '
+            'cihazdan kalıcı olarak silebilir.\n\n'
+            '5. Reklam ve Üçüncü Taraf Paylaşımı\n'
+            'Uygulamada reklam veya oturum kaydı SDK’sı bulunmamaktadır. Kişisel verileriniz izniniz dışında '
+            'üçüncü taraflarla paylaşılmaz.\n\n'
+            '6. İletişim ve KVKK Hakları\n'
+            '6698 sayılı KVKK kapsamındaki taleplerinizi ${LegalConfig.kvkkEmail} adresine iletebilirsiniz.',
+            style: TextStyle(fontSize: 12.5, height: 1.4),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openMail(String email, String subject) async {
@@ -108,7 +143,7 @@ class _LegalNoticeScreenState extends State<LegalNoticeScreen> {
             title: 'KVKK m.9 / m.12 Harici Kaynaklar',
             text:
                 'Harita karoları ve barındırma isteklerinde IP/teknik veri yurt dışına çıkabilir. '
-                'Reklam veya oturum kaydı SDK’sı yoktur. Not: 17.092.242 TL Kurul veri güvenliği uygulamasındaki üst sınırdır.',
+                'Reklam veya oturum kaydı SDK’sı yoktur.',
           ),
           const _InfoCard(
             title: '5651 Yer Sağlayıcı & 5846 Telif Kaldırma',
@@ -126,8 +161,8 @@ class _LegalNoticeScreenState extends State<LegalNoticeScreen> {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () => _openUrl(LegalConfig.privacyUrl),
-                icon: const Icon(Icons.open_in_new),
+                onPressed: _showPrivacyPolicyDialog,
+                icon: const Icon(Icons.privacy_tip_outlined),
                 label: const Text('Gizlilik Politikası'),
               ),
               OutlinedButton.icon(
