@@ -134,7 +134,7 @@ jobs:
           PY
 
           cd /tmp/mavigoz_build
-          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher "local_auth:^2.3.0" "speech_to_text:^7.5.0"
+          flutter pub add image_picker geolocator flutter_map latlong2 shared_preferences url_launcher webview_flutter "local_auth:^2.3.0" "speech_to_text:^7.5.0"
 
           python3 - <<'PY'
           import pathlib
@@ -195,6 +195,18 @@ jobs:
               t = t.replace("<application", "\n".join(missing) + "\n    <application", 1)
           t = t.replace('android:label="mavigoz"', 'android:label="maviGÖZ"')
           manifest.write_text(t, encoding="utf-8")
+
+          for kt in pathlib.Path("android/app/src/main/kotlin").rglob("MainActivity.kt"):
+              kt_text = kt.read_text(encoding="utf-8")
+              if "FlutterFragmentActivity" not in kt_text:
+                  kt_text = kt_text.replace(
+                      "import io.flutter.embedding.android.FlutterActivity",
+                      "import io.flutter.embedding.android.FlutterFragmentActivity",
+                  ).replace(
+                      ": FlutterActivity()",
+                      ": FlutterFragmentActivity()",
+                  )
+                  kt.write_text(kt_text, encoding="utf-8")
 
           for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
               gp = pathlib.Path(name)
